@@ -1,0 +1,54 @@
+name: Prova aggiornamento Windows
+on:
+  workflow_dispatch:
+    inputs:
+      previous:
+        description: Versione di partenza senza v
+        required: true
+        default: "1.0.0"
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright
+      - name: Prepara gli installer ufficiali
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ inputs.previous }}
+        run: |
+          if ($env:PREVIOUS -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Versione non valida' }
+          $tag = "v$env:PREVIOUS"
+          $latest = gh release view --json tagName --jq .tagName
+          if ($latest -ne "v$((Get-Content VERSION -Raw).Trim())") { throw 'Release inattesa' }
+          gh release download $tag --pattern Aurum-Windows-x64.exe
+          if ($LASTEXITCODE) { exit 1 }
+          foreach ($version in @($tag, $latest)) {
+            $asset = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$version" --jq '.assets[] | select(.name=="Aurum-Windows-x64.exe") | .digest'
+            if ($asset -notmatch '^sha256:[0-9a-f]{64}$') { throw 'Impronta assente' }
+            if ($version -eq $tag -and "sha256:$((Get-FileHash Aurum-Windows-x64.exe).Hash)" -ne $asset) { throw 'Impronta errata' }
+            $asset | Set-Content "$version.sha256"
+          }
+      - name: Aggiorna dalla finestra di Aurum e controlla il profilo
+        env:
+          PREVIOUS: ${{ inputs.previous }}
+          TEST_RUNNER: ${{ runner.environment }}
+        run: python -u installa/prova_aggiornamento.py
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: prova-aggiornamento
+          path: prova/*.png
+          if-no-files-found: warn
+          retention-days: 7
