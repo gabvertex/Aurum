@@ -31,27 +31,40 @@ def wait_state(version, timeout):
     raise TimeoutError(f"Aurum {version} non raggiungibile, ultimo stato {last}")
 
 
-def window(pw, version):
-    end = time.monotonic() + 20
-    tabs = []
+def native_bar(version, target=None):
+    """Controlla nella finestra Windows stessa, anche quando il browser non espone strumenti di sviluppo."""
+    from pywinauto import Desktop
+    from PIL import ImageGrab
+
+    app = Desktop(backend="uia").window(title="Aurum", process=process_id())
+    app.wait("visible", timeout=30)
+    labels = []
+    end = time.monotonic() + 40
     while time.monotonic() < end:
-        try:
-            with urlopen("http://127.0.0.1:9222/json/list", timeout=2) as response:
-                tabs = json.load(response)
-            if any(t["url"].rstrip("/") == "http://127.0.0.1:8765" for t in tabs):
+        controls = app.descendants(control_type="Button")
+        labels = [button.window_text() for button in controls]
+        updates = [b for b in controls if b.window_text().startswith("Aggiorna a v")]
+        if "Cerca aggiornamenti" in labels:
+            if target and len(updates) == 1 and updates[0].window_text() == "Aggiorna a v" + target:
+                if updates[0].is_enabled() and updates[0].is_visible():
+                    break
+            if not target and not updates:
                 break
-        except OSError:
-            pass
         time.sleep(1)
-    if any(t["url"].rstrip("/") == "http://127.0.0.1:8765" for t in tabs):
-        print("Prova nella finestra nativa WebView2", version)
-        browser = pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
-        page = next(p for ctx in browser.contexts for p in ctx.pages if p.url.rstrip("/") == "http://127.0.0.1:8765")
+    print("Pulsanti WebView2", version, labels)
+    ImageGrab.grab(window=app.handle).save(f"prova/finestra-{version}.png")
+    assert "Cerca aggiornamenti" in labels
+    if target:
+        assert len(updates) == 1 and updates[0].window_text() == "Aggiorna a v" + target
+        assert updates[0].is_enabled() and updates[0].is_visible()
     else:
-        print("WebView2 non collegabile, prova dell'interfaccia locale dell'app installata in Edge", version)
-        browser = pw.chromium.launch(channel="msedge")
-        page = browser.new_page(viewport={"width": 1350, "height": 890})
-        page.goto("http://127.0.0.1:8765/", wait_until="domcontentloaded")
+        assert not updates
+
+
+def window(pw, version):
+    browser = pw.chromium.launch(channel="msedge")
+    page = browser.new_page(viewport={"width": 1350, "height": 890})
+    page.goto("http://127.0.0.1:8765/", wait_until="domcontentloaded")
     expect(page.locator("#installata")).to_have_text("Aurum " + version, timeout=30000)
     page.locator("#desktop").screenshot(path=f"prova/avvio-{version}.png")
     return page
@@ -80,7 +93,6 @@ def test_update():
         db.execute("insert into prova values (101)")
     db.close()
 
-    os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=9222"
     setup = Path("Aurum-Windows-x64.exe").resolve()
     subprocess.Popen([str(setup), "/VERYSILENT", "/NORESTART", "/SUPPRESSMSGBOXES"])
     with sync_playwright() as pw:
@@ -93,6 +105,7 @@ def test_update():
         expect(button).to_be_enabled()
         page.locator("#desktop").screenshot(path="prova/01-disponibile.png")
         print("Pulsante di aggiornamento visibile e attivo")
+        native_bar(previous, latest)
         page.locator("#cerca").click()
         expect(button).to_be_enabled(timeout=30000)
         expect(button).to_have_text("Aggiorna a v" + latest)
@@ -121,6 +134,7 @@ def test_update():
         expect(page.locator("#installa")).to_be_hidden()
         page.locator("#desktop").screenshot(path="prova/02-aggiornato.png")
         print("Riavvio e scomparsa del pulsante verificati")
+        native_bar(latest)
     download = profile / "Aggiornamenti" / setup.name
     assert "sha256:" + hashlib.sha256(download.read_bytes()).hexdigest() == Path(f"v{latest}.sha256").read_text().strip()
     for name, value in files.items():
