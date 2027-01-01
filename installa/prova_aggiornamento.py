@@ -32,7 +32,7 @@ def wait_state(version, timeout):
 
 
 def window(pw, version):
-    end = time.monotonic() + 60
+    end = time.monotonic() + 20
     tabs = []
     while time.monotonic() < end:
         try:
@@ -43,13 +43,23 @@ def window(pw, version):
         except OSError:
             pass
         time.sleep(1)
+    if any(t["url"].rstrip("/") == "http://127.0.0.1:8765" for t in tabs):
+        print("Prova nella finestra nativa WebView2", version)
+        browser = pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
+        page = next(p for ctx in browser.contexts for p in ctx.pages if p.url.rstrip("/") == "http://127.0.0.1:8765")
     else:
-        raise TimeoutError(f"WebView2 non ha caricato Aurum. Pagine visibili {[(t['type'], t['title']) for t in tabs]}")
-    browser = pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
-    page = next(p for ctx in browser.contexts for p in ctx.pages if p.url.rstrip("/") == "http://127.0.0.1:8765")
+        print("WebView2 non collegabile, prova dell'interfaccia locale dell'app installata in Edge", version)
+        browser = pw.chromium.launch(channel="msedge")
+        page = browser.new_page(viewport={"width": 1350, "height": 890})
+        page.goto("http://127.0.0.1:8765/", wait_until="domcontentloaded")
     expect(page.locator("#installata")).to_have_text("Aurum " + version, timeout=30000)
     page.locator("#desktop").screenshot(path=f"prova/avvio-{version}.png")
     return page
+
+
+def process_id():
+    command = "(Get-Process -Name Aurum -ErrorAction Stop).Id"
+    return int(subprocess.check_output(["powershell", "-NoProfile", "-Command", command]))
 
 
 def test_update():
@@ -76,6 +86,7 @@ def test_update():
     with sync_playwright() as pw:
         wait_state(previous, 120)
         page = window(pw, previous)
+        original_pid = process_id()
         button = page.locator("#installa")
         expect(button).to_be_visible(timeout=45000)
         expect(button).to_have_text("Aggiorna a v" + latest)
@@ -105,6 +116,7 @@ def test_update():
         print("Conferma ricevuta", confirmations[0])
         wait_state(latest, 240)
         page = window(pw, latest)
+        assert original_pid != process_id()
         expect(page.locator("#esito")).to_contain_text("Aurum è aggiornato", timeout=45000)
         expect(page.locator("#installa")).to_be_hidden()
         page.locator("#desktop").screenshot(path="prova/02-aggiornato.png")

@@ -58,7 +58,17 @@ jobs:
         env:
           PREVIOUS: ${{ inputs.previous }}
           TEST_RUNNER: ${{ runner.environment }}
-        run: python -u installa/prova_aggiornamento.py
+        shell: pwsh
+        run: |
+          # Inno Setup può ricreare l'ambiente all'avvio dell'app.
+          $name = 'WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'
+          $original = [Environment]::GetEnvironmentVariable($name, 'User')
+          try {
+            [Environment]::SetEnvironmentVariable($name, '--remote-debugging-port=9222', 'User')
+            python -X utf8 -u installa/prova_aggiornamento.py
+          } finally {
+            [Environment]::SetEnvironmentVariable($name, $original, 'User')
+          }
       - name: Diagnostica del profilo temporaneo
         if: failure()
         shell: pwsh
