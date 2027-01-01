@@ -1,5 +1,5 @@
 # Installazione di Aurum su Windows. In PowerShell incolla:
-#   irm https://raw.githubusercontent.com/gabrieleforestieri0912-lab/Aurum/main/installa/windows.ps1 | iex
+#   irm https://raw.githubusercontent.com/gabvertex/Aurum/main/installa/windows.ps1 | iex
 #
 # Scarica Aurum in Documenti\Aurum con git (cosi' si aggiorna da solo), prepara Python e le librerie,
 # crea il file .env da compilare e il collegamento "Aurum" sul Desktop. Se mancano Git o Python li
@@ -7,7 +7,7 @@
 # Solo caratteri ASCII: Windows PowerShell 5.1 legge male gli accenti in un file senza BOM.
 
 function Install-Aurum {
-    $repo = "https://github.com/gabrieleforestieri0912-lab/Aurum.git"
+    $repo = "https://github.com/gabvertex/Aurum.git"
     $dest = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "Aurum"
     # MetaTrader5 esiste solo per queste versioni di Python e solo per x64 (no 32 bit, no ARM).
     # shortcut: elenco a mano, aggiungi 3.15 quando esce su https://pypi.org/project/MetaTrader5/#files

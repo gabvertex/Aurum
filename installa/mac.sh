@@ -1,12 +1,12 @@
 #!/bin/bash
 # Installazione di Aurum su Mac. Nel Terminale incolla:
-#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/gabrieleforestieri0912-lab/Aurum/main/installa/mac.sh)"
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/gabvertex/Aurum/main/installa/mac.sh)"
 #
 # Scarica Aurum in Documenti/Aurum con git (cosi' si aggiorna da solo), prepara Python e le librerie,
 # crea il file .env da compilare e il collegamento "Aurum" sulla Scrivania.
 # Rilanciarlo non cancella nulla: aggiorna e ripara.
 
-REPO="https://github.com/gabrieleforestieri0912-lab/Aurum.git"
+REPO="https://github.com/gabvertex/Aurum.git"
 DEST="$HOME/Documents/Aurum"
 
 rosso() { printf '\033[31m%s\033[0m\n' "$*"; }

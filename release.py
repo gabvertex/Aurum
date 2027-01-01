@@ -12,7 +12,7 @@ from pathlib import Path
 
 import requests
 
-REPO = "gabrieleforestieri0912-lab/Aurum"
+REPO = "gabvertex/Aurum"
 VERSION = (Path(__file__).parent / "VERSION").read_text().strip()
 
 
@@ -122,7 +122,7 @@ class Updates:
 
                 target = download(self.pending, self.folder / "Aggiornamenti", progress)
                 if sys.platform == "win32":
-                    subprocess.Popen([str(target), "/SILENT", "/NORESTART", "/RESTARTAPPLICATIONS"])
+                    subprocess.Popen([str(target), "/SILENT", "/NORESTART"])
                     self.close()
                 else:
                     open_path(target)

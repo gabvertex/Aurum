@@ -35,7 +35,7 @@ def linux():
     (root / "DEBIAN/control").write_text(f"""Package: aurum-desktop
 Version: {VERSION}
 Architecture: amd64
-Maintainer: Aurum <gabrieleforestieri0912-lab@users.noreply.github.com>
+Maintainer: Aurum <gabvertex@users.noreply.github.com>
 Depends: python3 (>= 3.12), python3 (<< 3.13), python3-gi, python3-gi-cairo, gir1.2-webkit2-4.1, gir1.2-gtk-3.0, xdg-utils
 Description: Aurum desktop - Metalli, Forex e Bitcoin
 """)
@@ -59,7 +59,7 @@ def freeze():
            "--name", "Aurum", "--icon", "gui/aurum.icns" if mac else "gui/aurum.ico",
            "--exclude-module", "pytest", "--collect-data", "webview"]
     if mac:
-        cmd.extend(["--osx-bundle-identifier", "io.github.gabrieleforestieri0912-lab.aurum"])
+        cmd.extend(["--osx-bundle-identifier", "io.github.gabvertex.aurum"])
     for path in RESOURCES:
         cmd.extend(["--add-data", f"{path}:{Path(path).parent}"])
     run(*cmd, "desktop.py")

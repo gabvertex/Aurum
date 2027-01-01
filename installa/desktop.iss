@@ -1,5 +1,5 @@
 [Setup]
-AppId=io.github.gabrieleforestieri0912-lab.aurum
+AppId=io.github.gabvertex.aurum
 AppName=Aurum
 AppVersion={#AurumVersion}
 VersionInfoVersion={#AurumVersion}

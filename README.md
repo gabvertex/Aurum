@@ -4,15 +4,15 @@
 
 | Sistema | Ultima versione stabile |
 |---|---|
-| Windows 10/11 x64 con WebView2 | [Installer .exe](https://github.com/gabrieleforestieri0912-lab/Aurum/releases/latest/download/Aurum-Windows-x64.exe) |
-| macOS con Apple Silicon | [App .zip per M1 e successivi](https://github.com/gabrieleforestieri0912-lab/Aurum/releases/latest/download/Aurum-macOS-arm64.zip) |
-| macOS Intel | [App .zip per Intel](https://github.com/gabrieleforestieri0912-lab/Aurum/releases/latest/download/Aurum-macOS-x86_64.zip) |
-| Ubuntu 24.04 amd64 | [Pacchetto .deb](https://github.com/gabrieleforestieri0912-lab/Aurum/releases/latest/download/Aurum-Linux-amd64.deb) |
+| Windows 10/11 x64 con WebView2 | [Installer .exe](https://github.com/gabvertex/Aurum/releases/latest/download/Aurum-Windows-x64.exe) |
+| macOS con Apple Silicon | [App .zip per M1 e successivi](https://github.com/gabvertex/Aurum/releases/latest/download/Aurum-macOS-arm64.zip) |
+| macOS Intel | [App .zip per Intel](https://github.com/gabvertex/Aurum/releases/latest/download/Aurum-macOS-x86_64.zip) |
+| Ubuntu 24.04 amd64 | [Pacchetto .deb](https://github.com/gabvertex/Aurum/releases/latest/download/Aurum-Linux-amd64.deb) |
 
 Su Windows esegui l'installer. Su Mac estrai lo ZIP e sposta Aurum in Applicazioni.
 Su Ubuntu apri il pacchetto con il gestore software. I pacchetti non hanno una firma
 commerciale né notarizzazione Apple. Il sistema può mostrare un avviso o bloccare l'avvio.
-Le [release](https://github.com/gabrieleforestieri0912-lab/Aurum/releases) includono i valori SHA-256.
+Le [release](https://github.com/gabvertex/Aurum/releases) includono i valori SHA-256.
 
 Al primo avvio, apri **Configura chiavi**. Su Windows puoi usare il terminale MetaTrader 5
 già collegato al conto. Per Twelve Data inserisci `TWELVEDATA_API_KEY` e `CAPITALE_CONTO`
@@ -78,13 +78,13 @@ Python li installa (su Windows con winget, chiedendo conferma).
 Windows: apri **PowerShell** e incolla
 
 ```powershell
-irm https://raw.githubusercontent.com/gabrieleforestieri0912-lab/Aurum/main/installa/windows.ps1 | iex
+irm https://raw.githubusercontent.com/gabvertex/Aurum/main/installa/windows.ps1 | iex
 ```
 
 Mac: apri il **Terminale** e incolla
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/gabrieleforestieri0912-lab/Aurum/main/installa/mac.sh)"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/gabvertex/Aurum/main/installa/mac.sh)"
 ```
 
 Poi compila il `.env` che si apre da solo: senza MetaTrader 5 servono `TWELVEDATA_API_KEY`,
@@ -201,7 +201,7 @@ Requisiti: **Windows 10/11**, **Python dalla 3.10 alla 3.14 a 64 bit** (consigli
 pacchetto `MetaTrader5` non esiste ancora e `pip` risponde "No matching distribution found") e Git.
 
 ```powershell
-git clone https://github.com/gabrieleforestieri0912-lab/Aurum.git
+git clone https://github.com/gabvertex/Aurum.git
 cd Aurum
 ```
 
@@ -228,7 +228,7 @@ backtest. Gli ordini li inserisci tu in MetaTrader 5 per Mac, come su Windows.
 Requisiti: **macOS** con **Python 3.10+** (da python.org, oppure `brew install python`) e Git.
 
 ```bash
-git clone https://github.com/gabrieleforestieri0912-lab/Aurum.git
+git clone https://github.com/gabvertex/Aurum.git
 cd Aurum
 python3 -m venv .venv
 source .venv/bin/activate
