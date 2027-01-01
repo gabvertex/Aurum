@@ -5,9 +5,12 @@
 # Esempio: solo oro ed euro/dollaro, con il nome del simbolo usato dal tuo broker
 # symbols: [XAUUSD.m, EURUSD.m]
 
-# Esempio: rischiare lo 0,5% del capitale per operazione (cambia solo questa voce di "risk")
+# Esempio di limiti personalizzati. I valori percentuali riguardano solo i segnali Aurum.
 # risk:
 #   risk_pct: 0.5
+#   max_open_pct: 1.0
+#   max_same_usd_pct: 0.75
+#   volatility_threshold: 1.5
 
 # Esempio: niente aggiornamenti automatici (per chi modifica il codice)
 # auto_update:

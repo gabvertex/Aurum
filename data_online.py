@@ -23,7 +23,7 @@ SPECS = {"XAU": (0.01, 2, 0.30), "XAG": (0.001, 3, 0.03), "JPY": (0.001, 3, 0.01
 
 
 def specs(symbol):
-    s = symbol.upper()
+    s = symbol.upper().replace("GOLD", "XAUUSD").replace("SILVER", "XAGUSD")
     if is_bitcoin(s):
         return SPECS["BTC"]
     return SPECS.get(s[:3]) or SPECS.get(s[3:6]) or (0.00001, 5, 0.00012)
@@ -32,7 +32,7 @@ def specs(symbol):
 def td_symbol(symbol):
     if is_bitcoin(symbol):
         return "BTC/USD"
-    s = symbol.upper().replace("GOLD", "XAUUSD")
+    s = symbol.upper().replace("GOLD", "XAUUSD").replace("SILVER", "XAGUSD")
     return f"{s[:3]}/{s[3:6]}"
 
 
@@ -199,15 +199,15 @@ def live_tick(symbol):
 
 
 def live_symbol_info(symbol):
-    s = "BTCUSD" if is_bitcoin(symbol) else symbol.upper()
+    s = td_symbol(symbol).replace("/", "")
     point, digits, _ = specs(s)
     size = CONTRACT.get(s[:3], 100_000)
     if s[3:6] == "USD" or s[:3] in CONTRACT:  # quotato in dollari: un tick vale sempre uguale
         tick_value = size * point
     else:  # dollaro come base (USDJPY): il valore del tick dipende dal prezzo
-        # shortcut: conto in dollari e cross senza USD trattati come se fossero quotati in USD
         df = _live.get((symbol, "M15"))
-        tick_value = size * point / float(df.close.iloc[-1]) if df is not None and len(df) else size * point
+        rate = float(df.close.iloc[-1]) if df is not None and len(df) else 0
+        tick_value = size * point / rate if s.startswith("USD") and rate > 0 else 0
     return SimpleNamespace(point=point, digits=digits, trade_stops_level=0, trade_tick_size=point,
                            trade_tick_value=tick_value, volume_min=0.01, volume_step=0.01, volume_max=100.0)
 

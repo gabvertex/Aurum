@@ -50,6 +50,10 @@ risk:
   max_spread_atr: 0.25 # spread massimo come frazione dell'ATR M15
   max_cost_r: 0.20 # tetto a spread, commissioni e slittamento stimati rispetto allo stop
   risk_pct: 1.0 # % del capitale rischiata per operazione (solo per calcolare i lotti)
+  # Limiti di dimensionamento (valori predefiniti in settings.py, modificabili in config.local.yaml)
+  # max_open_pct: 2.0
+  # max_same_usd_pct: 1.5
+  # volatility_threshold: 1.5
   signal_valid_hours: 4 # scadenza del segnale
   max_daily_loss_r: 3.0 # stop segnali dopo -3R nella giornata (UTC)
   max_weekly_loss_r: 6.0

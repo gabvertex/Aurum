@@ -42,6 +42,7 @@ def load_mt5(symbol, years, cfg):
     load_dotenv()
     mt.connect()
     info = mt.symbol_info(symbol)
+    cfg["backtest"]["execution_tick"] = info.trade_tick_size
     off = mt.server_offset(cfg["broker_utc_offset_hours"], symbol)
     # a numero di candele, non a date: 3 anni di calendario superano il limite di 100.000 barre del terminale
     n = min(int(years * 365 * (1 if macro.is_bitcoin(symbol) else 5 / 7) * 96), mt.mt5.terminal_info().maxbars - 1)
@@ -201,7 +202,7 @@ def simulate(m15, feat, cfg, point, digits, start=None, end=None, model=None):
         bid = opens[i + 1]
         ask = bid + spread[i + 1]
         st = {"swing_lows": f.swing_lows, "swing_highs": f.swing_highs}
-        trade, _ = engine.build_trade(direction, bid, ask, f.atr, st, r, point, digits)
+        trade, _ = engine.build_trade(direction, bid, ask, f.atr, st, r, bt.get("execution_tick", point), digits)
         if not trade:
             continue
         e, sl, tps = trade["entry"], trade["stop_loss"], trade["take_profits"]
@@ -234,6 +235,7 @@ def simulate(m15, feat, cfg, point, digits, start=None, end=None, model=None):
         cost = fee + slip
         if status in ("stopped", "time_exit"):
             cost += slip
+        extra_cost = cost + spread[i + 1]  # stress sui medesimi ingressi, non raddoppiare i gap
         if status == "stopped" and res < 0:
             opening = opens[i + k] + (spread[i + k] if sign < 0 else 0)
             cost += max(0, sign * (sl - opening))  # gap oltre lo stop
@@ -243,7 +245,8 @@ def simulate(m15, feat, cfg, point, digits, start=None, end=None, model=None):
         weekly[week] = weekly.get(week, 0) + res - cost / risk
         last_entry[direction] = ti
         trades.append(dict(time=ti, direction=direction, entry=e, stop_loss=sl, tp1=tps[0], tp2=tps[-1],
-                           status=status, R=res - cost / risk, exit_time=times[i + k] + STEP, score=total, feat=fx))
+                           status=status, R=res - cost / risk, stress_R=res - (cost + extra_cost) / risk,
+                           exit_time=times[i + k] + STEP, score=total, feat=fx))
         busy_until = i + k
         per_day[day] = per_day.get(day, 0) + 1
     return pd.DataFrame(trades)
@@ -262,6 +265,19 @@ def validation_stats(tr):
     means = weeks["sum"].to_numpy()[samples].sum(1) / weeks["count"].to_numpy()[samples].sum(1)
     s["expectancy_p025_R"] = round(float(np.quantile(means, .025)), 4)
     return s
+
+
+def directional_stats(tr):
+    results = {}
+    for direction in ("BUY", "SELL"):
+        sample = tr[tr.direction == direction] if len(tr) else tr
+        stats_side = validation_stats(sample)
+        if len(sample):
+            stats_side["stress_R"] = round(float(sample.stress_R.sum(skipna=False)), 4)
+            if "score" in sample:
+                stats_side["fiducia"] = bounded_bands(sample)
+        results[direction] = stats_side
+    return results
 
 
 def stats(tr, years=None):
@@ -296,6 +312,13 @@ def confidence(sim):
                 continue
             out.append({"da": lo, "n": len(R), "vinte": round(100 * (R > 0).mean()), "pari": round(100 * loss / (win + loss))})
     return out
+
+
+def bounded_bands(sample):
+    bands = confidence(lambda _: sample)
+    for band in bands:
+        band["fino_a"] = next((b for b in BANDS if b > band["da"]), 101)
+    return bands
 
 
 def with_params(cfg, p):
@@ -482,16 +505,18 @@ def main():
     best, _ = best_params(m15, feat, cfg, point, digits, end - pd.DateOffset(months=cfg["backtest"]["train_months"]), end)
     model = train_model(simulate(m15, feat, with_params(cfg, best), point, digits), cfg) if best and ml_better else None
     ok = bool(ok and best and (not ml_better or model) and not warning and not args.csv)
-    bands = confidence(lambda _: oos_ml if ml_better else oos)
-    for band in bands:
-        band["fino_a"] = next((b for b in BANDS if b > band["da"]), 101)
+    bands = bounded_bands(oos_ml if ml_better else oos)
+    sides = directional_stats(oos_ml if ml_better else oos)
+    for direction, side in sides.items():
+        print(f"  {direction} fuori campione: {fmt(side)}")
+    ok = ok and any(engine.side_passes(side, crit) for side in sides.values())
     out_params = {"simbolo": sym, "creato_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                   "metodo": engine.METHOD, "ultima_chiusura": end.isoformat(), "spread_fisso": spread_fixed,
                   "configurazione": engine.strategy_settings(cfg),
                   "fonte_dati": source, "periodo": f"{m15.time.iloc[0]:%Y-%m-%d} - {m15.time.iloc[-1]:%Y-%m-%d}",
                   "fuori_campione": s, "fuori_campione_con_ml": s_ml, "avviso_storico": warning,
                   "criteri_superati": bool(passes(final, crit)), "attivo": ok,
-                  "fiducia": bands, **(best or {}), "ml": model}
+                  "direzioni": sides, "fiducia": bands, **(best or {}), "ml": model}
     ppath = root / "parametri" / f"{sym}.json"
     ml.save(ppath, out_params)
     print(f"Risultati salvati in {ppath} "

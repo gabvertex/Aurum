@@ -50,6 +50,11 @@ nel gestore pacchetti. I dati personali rimangono nel profilo.
 
 ## Stato dei segnali
 
+La **1.0.2** aggiunge il contesto orario, i limiti di rischio aggregato e una stima
+dei costi più prudente. Vedi [Segnali e rischio](RISCHIO.md). Il report mensile
+mostra anche i [risultati delle nuove simulazioni](risultati/verifica_102.csv).
+Nessuna delle 30 varianti provate per ciascun mercato ha superato la selezione.
+
 Per impostazione predefinita Aurum mostra **solo analisi e simulazioni** finché il singolo
 mercato non supera la verifica fuori campione. I risultati del metodo precedente, incluso
 il modello sull'oro, restano consultabili ma non abilitano gli invii. I segnali già aperti
@@ -118,9 +123,10 @@ La finestra resta quasi vuota: dati, segnali e avvisi sono nella pagina, il regi
 Cosa mostra: punteggio e previsione per ogni simbolo, segnale attivo con entrata, stop, TP e lotti,
 dettagli tecnici (bid/ask, spread, ATR M15, struttura per timeframe, livelli chiave e pivot),
 grafico TradingView, risultati dei segnali chiusi in R e storico dei segnali. La verifica sullo storico sta nel report del mese.
-Pulsanti: aggiorna ora, pausa/ripresa dei segnali, report del mese (si stampa o salva in PDF dal browser),
-notifiche, storico dei segnali per Excel. Segnali e notifiche restano salvati in `trading.db`, nella cartella di
-Aurum: chiuderlo o aggiornarlo non li cancella. Per una copia di sicurezza basta copiare quel file.
+**Ricalcola analisi** aggiorna i dati di mercato. **Cerca aggiornamenti** controlla la versione desktop.
+Puoi mettere in pausa i segnali, consultare le notifiche, stampare il report del mese e scaricare lo
+storico per Excel. Segnali e notifiche restano in `trading.db` nella cartella del profilo desktop
+o, se esegui i sorgenti, nella cartella del progetto. Per il backup chiudi prima Aurum.
 
 **Notifiche.** Gli stessi messaggi di Telegram (segnali con commento AI, TP e stop raggiunti, briefing)
 e gli errori (prezzi non disponibili, chiavi sbagliate, notizie non lette) compaiono in basso a destra
@@ -179,14 +185,16 @@ segnale** (il migliore) su Telegram quando tutte le condizioni sono rispettate. 
    Il filtro ML, quando attivo, usa invece la soglia del modello. La sua stima non è calibrata.
    Il costo stimato di spread, commissioni e slittamento sui due lati non può superare
    `risk.max_cost_r` (0,20 R). Il controllo precede l'invio e vale anche in simulazione.
-   I segnali della sola parte tecnica si contano comunque nella pagina, senza inviarli.
-5. Entrata, SL (oltre l'ultimo swing, tra 1 e 4 ATR), **un solo take profit** 1:2 su tutta la posizione, lotti per
-   l'1% di rischio letti dai dati del simbolo MT5. Stop e take profit vanno scritti subito nell'ordine: così chiude
-   il broker. I risultati di Aurum sono teorici e possono differire dalle esecuzioni. Accanto ai lotti c'è il conto su cui sono
-   calcolati (ultime 3 cifre, server, capitale): deve essere quello su cui operi. Si entra solo nella fascia di prezzo
-   indicata (0,25 R attorno all'entrata, `max_entry_drift_r`): se il prezzo ne esce, Aurum avvisa che l'entrata è chiusa. Controllo obbligatorio BUY: SL < entrata < TP, SELL: TP < entrata < SL.
-   Ogni segnale porta la **fiducia**: la percentuale di operazioni simili (stesso simbolo, stessa fascia di
-   punteggio) chiuse in guadagno nello storico, con quella che serve per andare in pari. Viene da
+   Gli acquisti e le vendite devono superare la verifica separatamente per il singolo mercato.
+   Gli scenari tecnici restano nella pagina come simulazioni. Il contesto H1 è sperimentale.
+5. Lo stop è collocato oltre uno swing, tra 1 e 4 ATR. Il target predefinito vale 2 R
+   al prezzo di riferimento. Al bordo sfavorevole della fascia di ingresso di 0,25 R il rapporto
+   lordo può scendere a 1:1,40. I lotti tengono conto di quel bordo, dello slittamento e delle commissioni.
+   Il budget di partenza dell'1% si riduce quando la volatilità sale o sono già aperti altri segnali.
+   I limiti predefiniti sono il 2% totale e l'1,5% nello stesso verso sul dollaro.
+   Vedi [formule, ipotesi e limiti](RISCHIO.md). I risultati sono teorici.
+   La **fiducia** riporta, quando disponibile, la quota di operazioni simili (stesso simbolo, direzione e fascia di
+   punteggio tecnico) chiuse in guadagno nello storico e quella che servirebbe per il pareggio. Viene da
    `backtest.py` (`parametri/*.json`, sola parte tecnica), non dall'AI né dal punteggio. L'AI aggiunge una
    **nota** con il suo parere (favorevole, prudente o contrario), salvata nel segnale; non decide i segnali.
 6. Ogni minuto segue i segnali aperti sulle candele M1, aggiorna nella pagina prezzo e risultato, avvisa se lo
@@ -327,6 +335,9 @@ e fonte (MT5 o Twelve Data) corrispondono. Un CSV è solo diagnostico. La verifi
 90 giorni dopo l'ultima candela. Servono almeno 50 operazioni in 12 settimane distinte,
 profit factor ≥ 1,30 e drawdown ≤ 15 R. Ricampionando le settimane con operazioni 4.000 volte
 con reinserimento, anche il percentile 2,5 della media in R deve essere positivo.
+La direzione proposta deve superare gli stessi controlli e conservare un saldo positivo
+quando si addebita una seconda volta il costo stimato di spread, commissioni e slittamento.
+I vecchi file di parametri senza statistiche per direzione richiedono un nuovo backtest.
 Questo controllo non esclude sovraottimizzazione o cambi di regime.
 Ripeti la taratura una volta al mese per ogni simbolo.
 
@@ -334,13 +345,14 @@ Statistiche: operazioni, win rate, profit factor, expectancy e drawdown in R (1R
 stop pieno), Sharpe. Tutte le operazioni finiscono in `backtest_<simbolo>.csv`. I criteri minimi per
 passare al demo sono in `config.yaml → backtest.success` (Appendice B: decidili tu).
 
-Il backtest usa le stesse funzioni del sistema live, solo con i dati disponibili in ogni istante,
+Il backtest M15 riutilizza le funzioni tecniche del sistema live sui dati disponibili in ciascun istante,
 con spread, slippage, commissioni e uscita dopo 96 barre M15. Dal vivo il monitoraggio
 continua fino a stop o target. Online si saltano le barre iniziate prima del segnale, perciò
 un movimento nella prima frazione di candela può sfuggire. Il backtest misura **solo la parte tecnica**:
 macro, notizie, COT e calendario non hanno uno storico "come era allora" facile da ricostruire.
 Le candele H1/H4/D1 sono ricostruite dalle M15 e lo SL/TP è controllato su candele M15 (se in una
-candela si toccano entrambi, conta lo SL).
+candela si toccano entrambi, conta lo SL). Misura R per singola operazione, senza ricostruire i
+lotti, l'equity o l'esposizione simultanea dell'intero portafoglio.
 
 ## TradingView
 
@@ -401,7 +413,11 @@ Aggiorna `VERSION` nel formato `1.2.3` e `installa/RELEASE.md`, poi invia le mod
 `main`. Su GitHub apri **Actions → Aurum Desktop → Run workflow** e scegli `main`.
 In alternativa invia il tag corrispondente, ad esempio `v1.2.3`. Usa un numero nuovo
 per ogni release. Il workflow esegue i test, compila i quattro pacchetti e pubblica
-la release solo se tutti i controlli riescono. Un semplice commit non aggiorna le app.
+la release solo se tutti i controlli riescono. Un semplice commit non aggiorna le app desktop.
+Per collaudare un passaggio di versione, dopo la pubblicazione usa **Actions → Prova aggiornamento Windows**
+e inserisci il numero precedente senza `v`. Il test su macchina temporanea controlla la visibilità del
+pulsante nella finestra Windows, esegue annullamento e conferma tramite l'interfaccia locale in Edge e
+verifica il nuovo processo, il file scaricato, la pausa, le chiavi fittizie e il database.
 
 ## Licenza
 

@@ -12,6 +12,10 @@ import yaml
 
 DESKTOP = getattr(sys, "frozen", False) or (Path(__file__).parent / "desktop-install").is_file()
 
+# I limiti di portafoglio non entrano nella selezione delle regole storiche H1 e D1.
+def risk_limits(cfg):
+    return {"max_open_pct": 2.0, "max_same_usd_pct": 1.5, "volatility_threshold": 1.5, **cfg["risk"]}
+
 
 def parameters():
     return Path(__file__).parent / "parametri" if DESKTOP else Path("parametri")

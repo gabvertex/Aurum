@@ -44,6 +44,30 @@ def atr(df, n=14):
     return tr.ewm(alpha=1 / n, adjust=False).mean()  # Wilder, come su MT5/TradingView
 
 
+def hourly_context(h):
+    """Una riga per chiusura H1. Nessuna osservazione successiva alla chiusura."""
+    c = h.close
+    change = c.diff(24)
+    path = c.diff().abs().rolling(24).sum()
+    efficiency = change.div(path.where(path > 0)).fillna(0).clip(-1, 1)
+    trend = np.sign(c.rolling(24).mean() - c.rolling(120).mean())
+    # Range percentuale medio su 24 barre contro la mediana delle precedenti 120 finestre.
+    prev = c.shift()
+    tr = np.maximum(h.high, prev) - np.minimum(h.low, prev)
+    volatility = (tr / prev).rolling(24).mean()
+    normal = volatility.shift().rolling(120).median()
+    ratio = volatility / normal.where(normal > 0)
+    confirmed = trend.where((trend * efficiency >= .25) & ratio.notna(), 0)
+    return pd.DataFrame(dict(trend=trend, direction=confirmed, efficiency=efficiency, ratio=ratio))
+
+
+def volatility_scale(ratio, threshold):
+    """Non aumentare la dimensione nei periodi di bassa volatilità."""
+    if not np.isfinite(ratio) or ratio <= 0 or not np.isfinite(threshold) or threshold <= 0:
+        return 0.0
+    return min(1.0, threshold / ratio)
+
+
 def bollinger(close, n=20, k=2):
     mid = close.rolling(n).mean()
     sd = close.rolling(n).std(ddof=0)

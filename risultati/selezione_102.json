@@ -1,0 +1,47 @@
+{
+  "codice": "25d1d966e9324d557d866d213606ba37ed49425288fc48c005cc976c55c4f9bc",
+  "scelte": {
+    "XAUUSD": {
+      "regola": "mobile_ripresa_120_1.5",
+      "varianti": 30,
+      "ammessa": false,
+      "sviluppo": "be7e5975c8f9e0161d5ec6fb0e3bf01ed8c468488d7a14717af04c51d6e14f86",
+      "controllo": "70c41d1a4796e22c9923d7d9d01df5900f96fc1ba8325f1ba32158def26c0516"
+    },
+    "XAGUSD": {
+      "regola": "mobile_canale_120_1.5",
+      "varianti": 30,
+      "ammessa": false,
+      "sviluppo": "24d86a3c46476d2f10e70aab2c652d1de8f58170930cd48570f59c1d0fd99179",
+      "controllo": "60b484e23790be464acb61a28fb01111fbaf51a71ac1b8d6b7f7c487140da397"
+    },
+    "EURUSD": {
+      "regola": "sessione_180_100",
+      "varianti": 30,
+      "ammessa": false,
+      "sviluppo": "5d1f1cea8920b85f4311ec94ffe12663150ecfe6b86efe4d1a11959c3e7510de",
+      "controllo": "0ae818946e4d014d8c14bfc8fbd70a77bac5df68e44856b261b48e1c9c343e9c"
+    },
+    "GBPUSD": {
+      "regola": "regime_180_100",
+      "varianti": 30,
+      "ammessa": false,
+      "sviluppo": "02e4b151a406ca759ab94e807b6b8ffc42e8d98beec82437ae365a1b76b5a84a",
+      "controllo": "6e236df946ae045e00845ce607d014ad17a63fe7780fd8ef6d23b5fa970dc248"
+    },
+    "USDJPY": {
+      "regola": "regime_730_25",
+      "varianti": 30,
+      "ammessa": false,
+      "sviluppo": "c0684f3b79e878a64a6cfa09ffe7968dd5514452060c7f0f2c65e1600ae344ae",
+      "controllo": "7df4b180af57e5b18163c8b85de4b6a5d78df793e4541526a4327518d365cace"
+    },
+    "BTCUSD": {
+      "regola": "regime_730_25",
+      "varianti": 30,
+      "ammessa": false,
+      "sviluppo": "01015b79e28ef3f22e49d2e0331b1fc55c72a9b26d479690b9cef8bbed7d2d44",
+      "controllo": "d77eed44ce8ef5f3acd3afc7f16c11410ba217125a4c7937e17325dfd351265e"
+    }
+  }
+}

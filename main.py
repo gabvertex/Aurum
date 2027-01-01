@@ -40,6 +40,10 @@ def report_text(rep):
              f"-> previsione {rep['bias'].upper()}",
              "   moduli: " + ", ".join(f"{k} {'n.d.' if v is None else f'{v:+d}'}" for k, v in sc.items()),
              "   timeframe: " + ", ".join(f"{k} {v:+d}" for k, v in rep["tf_scores"].items()) + f"  |  ATR M15 {rep['atr']:.2f}"]
+    if (h := rep.get("context_h1")) and h["scale"]:
+        direction = {-1: "ribassista", 0: "incerta", 1: "rialzista"}[h["direction"]]
+        lines.append(f"   H1 sperimentale {direction} · volatilità relativa {h['ratio']:.2f}×"
+                     f" · budget dopo la volatilità {h['scale']:.0%} del limite")
     for k, why in rep["reasons"].items():
         if why:
             lines.append(f"   {k}: " + "; ".join(why))

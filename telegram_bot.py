@@ -93,10 +93,13 @@ def format_signal(s, why_best=None):
     if rng := s.get("entry_range"):
         lines.append(f"Entra solo tra {fmt_price(rng[0], d)} e {fmt_price(rng[1], d)}: fuori da questa fascia non entrare.")
     if s.get("weak"):
-        lines.insert(0, f"SEGNALE DEBOLE: punteggio {s['score']:+.0f}, sotto la soglia di {s['threshold']}. Rischio dimezzato, valuta se saltarlo.")
+        lines.insert(0, f"SEGNALE DEBOLE: punteggio {s['score']:+.0f}, sotto la soglia di {s['threshold']}. Budget {s['risk_pct']:.2f}%.")
     if s.get("lots"):
         lines.append(f"Lotti suggeriti: {s['lots']:g}" + (
             f" ({s['account']}, rischio {s['risk_pct']:g}%). Su un altro conto questi lotti sono sbagliati." if s.get("account") else ""))
+    if s.get("estimated_risk_pct") is not None:
+        lines.append(f"Perdita stimata allo stop con ingresso sfavorevole e costi {s['estimated_risk_pct']:.2f}%."
+                     f" Rapporto lordo al bordo della fascia 1:{s['worst_rr']:.2f}. Un gap può aumentare la perdita.")
     if s.get("online"):
         lines.append("Prezzo di chiusura M15, spread e contratto simulati. Verifica prezzi e lotti sul broker.")
     inv = s["invalidation"]

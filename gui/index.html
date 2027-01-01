@@ -283,7 +283,7 @@ function scheda(s) {
       ${s.expired ? `<p class="debole">Entrata chiusa${s.entry_closed_at ? ": il prezzo è uscito dalla fascia di entrata" : ""}. Se non sei già dentro, non entrare più.</p>` : ""}`
     : `<p class="quiet adesso">Non inviato: in questo ciclo è partito un segnale più forte, oppure l'invio è in corso.</p>`;
   return `<div class="segnale ${s.direction}">
-      ${s.weak ? `<p class="debole">Segnale debole: punteggio ${segno(s.score)}, sotto la soglia di ${s.threshold}. I lotti sono calcolati su un rischio dimezzato. Puoi saltarlo.</p>` : ""}
+      ${s.weak ? `<p class="debole">Segnale debole con punteggio ${segno(s.score)}, sotto la soglia di ${s.threshold}. Budget ${num(s.risk_pct)}%.</p>` : ""}
       <p class="dir ${s.direction === "BUY" ? "su" : "giu"}">${s.direction === "BUY" ? "Compra" : "Vendi"} ${esc(s.symbol)} a mercato</p>
       ${fiducia(s)}${adesso}
       <dl class="livelli">
@@ -296,7 +296,10 @@ function scheda(s) {
       </dl>
       ${s.take_profits.length === 1 ? `<p>Scrivi subito stop loss e take profit nell'ordine: il broker chiude da solo tutta la posizione.</p>`
         : s.status === "active" ? `<p>A TP1 chiudi metà posizione e sposta lo stop loss a ${num(s.entry, d)}.</p>` : ""}
-      ${s.account ? `<p class="quiet">Lotti calcolati sul ${esc(s.account)}, rischio ${num(s.risk_pct, 1)}%. Su un altro conto sono sbagliati.</p>` : ""}
+      ${s.account ? `<p class="quiet">Lotti calcolati sul ${esc(s.account)}, budget ${num(s.risk_pct)}%. Validi solo per questo conto.</p>` : ""}
+      ${s.estimated_risk_pct != null ? `<p class="quiet">Al bordo sfavorevole della fascia il rapporto lordo è 1:${num(s.worst_rr)}.
+        Perdita stimata allo stop con costi ${num(s.estimated_risk_pct)}%. Un gap può aumentarla.
+        Budget già impegnato sui segnali Aurum ${num(s.open_risk_pct)}%, di cui ${num(s.same_usd_pct)}% nello stesso verso sul dollaro.</p>` : ""}
       ${s.ai_note ? `<p class="nota"><b>Nota dell'AI.</b> ${esc(s.ai_note.replace(/\n+/g, "\n"))}</p>`
         : aperto && !s.expired ? `<p class="nota quiet">Nota dell'AI non ancora disponibile: Aurum riprova al prossimo ciclo.</p>` : ""}
       <ul class="motivi">${s.reasons.map(m => `<li>${esc(m)}</li>`).join("")}</ul>${notizie}
@@ -332,6 +335,14 @@ function fuoco(rep, soglia) {
     + (rep.online ? " Spread e lotti simulati." : "")
     + (rep.symbol === "BTCUSD" ? " Bitcoin in dollari · giornata UTC · grafico Bitstamp indicativo." : "");
 
+  const h = rep.context_h1;
+  if (h && !rep.stale) {
+    const trend = h.direction === 1 ? "rialzista" : h.direction === -1 ? "ribassista" : "incerto";
+    $("soglia").textContent += h.scale
+      ? ` Contesto H1 sperimentale ${trend}. Volatilità ${num(h.ratio)}× la mediana.`
+        + (h.scale < 1 ? ` Budget ridotto al ${num(h.scale * 100, 0)}% del limite.` : "")
+      : " Dati insufficienti per il rischio orario.";
+  }
   const aperti = apertiDi(rep.symbol), nuovo = rep.signal || rep.weak;
   const schede = [...aperti, ...(nuovo && !aperti.length ? [nuovo] : [])];
   $("f-segnale").innerHTML = schede.map(scheda).join("")
@@ -343,7 +354,9 @@ function fuoco(rep, soglia) {
     const sim = rep.shadow;
     $("f-segnale").innerHTML = `<div class="segnale"><p class="debole">Simulazione tecnica · nessun invio</p>
       <p>${sim.direction === "BUY" ? "Scenario rialzista" : "Scenario ribassista"} a ${num(sim.entry, d)}</p>
-      <p class="quiet">Costo stimato fino a ${num(sim.cost_r)} R nelle ipotesi del modello.</p>
+      <p class="quiet">Costo stimato ${num(sim.cost_r)} R. Al bordo sfavorevole della fascia il rapporto lordo è 1:${num(sim.worst_rr)}.</p>
+      ${sim.estimated_risk_pct > 0 ? `<p class="quiet">Perdita simulata allo stop con costi ${num(sim.estimated_risk_pct)}% del capitale.
+        Un gap può aumentarla.</p>` : ""}
       <dl class="livelli"><div><dt>Stop simulato</dt><dd>${num(sim.stop_loss, d)}</dd></div>
       <div><dt>Obiettivo simulato</dt><dd>${num(sim.take_profits[0], d)}</dd></div></dl></div>`;
   }
@@ -355,7 +368,8 @@ function fuoco(rep, soglia) {
   $("f-verifica").innerHTML = check ? `<h3>Verifica fuori campione</h3>
     <table><thead><tr><th>Metodo</th><th class="n">Casi</th><th class="n">Profit factor</th>
     <th class="n">Totale</th><th class="n">Calo max (R)</th></tr></thead>
-    <tbody>${storico("Tecnica", check.fuori_campione)}${storico("Con ML", check.fuori_campione_con_ml)}</tbody></table>
+    <tbody>${storico("Tecnica", check.fuori_campione)}${storico("Con ML", check.fuori_campione_con_ml)}
+    ${storico("Acquisti", check.direzioni?.BUY)}${storico("Vendite", check.direzioni?.SELL)}</tbody></table>
     <p class="quiet">Storico completo · ${esc(check.periodo)}<br>${esc(check.fonte_dati)}</p>` : "";
 
   $("f-moduli").innerHTML = Object.entries(rep.scores).map(([k, v]) => {
@@ -375,6 +389,9 @@ function fuoco(rep, soglia) {
   const voci = [["Bid / Ask", `${num(rep.bid, d)} / ${num(rep.ask, d)}`],
                 ["Spread", num(rep.ask - rep.bid, d)],
                 ["ATR M15", num(rep.atr, d)],
+                ...(h && !rep.stale && h.scale ? [["Efficienza H1 con segno", num(h.efficiency)],
+                    ["Volatilità / mediana H1", num(h.ratio) + "×"],
+                    ["Budget dopo la volatilità", num(h.scale * 100, 1) + "% del limite"]] : []),
                 ...Object.entries(rep.tf_scores || {}).map(([tf, v]) => [`Struttura ${tf}`, segno(v)]),
                 ...Object.entries(LIVELLI).filter(([k]) => lv[k] != null).map(([k, nome]) => [nome, num(lv[k], d)])];
   $("f-tecnica").innerHTML = voci.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");

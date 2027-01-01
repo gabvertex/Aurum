@@ -10,7 +10,8 @@ from release import VERSION, numbers, package
 SYSTEM = platform.system()
 ASSET = package(SYSTEM, platform.machine())
 RESOURCES = ["VERSION", "config.yaml", ".env.example", "config.local.example.yaml", "LICENSE",
-             "gui/index.html", "gui/aurum.svg", "risultati/confronto.csv"] + [
+             "gui/index.html", "gui/aurum.svg", "risultati/confronto.csv",
+             "risultati/verifica_102.csv"] + [
     f"parametri/{s}.json" for s in ("XAUUSD", "XAGUSD", "BTCUSD", "EURUSD", "GBPUSD", "USDJPY")]
 MODULES = "aggiorna ai_brief backtest data_mt5 data_online desktop engine gui macro main ml news_ai notifiche release settings storage storico technical telegram_bot xkiro"
 

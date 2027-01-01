@@ -1,10 +1,13 @@
-**Novità della versione 1.0.1**
+**Novità della versione 1.0.2**
 
-* La barra mostra l'ora dell'ultimo controllo riuscito.
-* La conferma indica la dimensione del download. Aurum accetta solo la versione confermata.
-* Lo stato distingue il download, la verifica del pacchetto e l'avvio dell'installer Windows.
+* Analisi oraria e controlli di rischio per oro, argento, EUR/USD, GBP/USD, USD/JPY e Bitcoin.
+* Dimensionamento con costi stimati, limiti sul rischio complessivo e sulle esposizioni nella stessa direzione sul dollaro.
+* Il report confronta le simulazioni storiche anche a costi doppi. Corrette la conversione su USD/JPY e la simulazione degli stop in caso di salti di prezzo.
 
-Se usi già la 1.0.0, apri **Cerca aggiornamenti** e scegli **Aggiorna a v1.0.1**.
+**Solo analisi e simulazioni con le impostazioni predefinite.** Nessuna delle 180 combinazioni ha superato la selezione. Non sono stati abilitati nuovi segnali operativi.
+Consulta [la guida al rischio](https://github.com/gabvertex/Aurum/blob/v1.0.2/RISCHIO.md) e [le prove per mercato](https://github.com/gabvertex/Aurum/blob/v1.0.2/RICERCA.md).
+
+Se usi già Aurum, apri **Cerca aggiornamenti** e scegli **Aggiorna a v1.0.2**.
 Per la prima installazione scarica il pacchetto per il tuo sistema tra gli allegati della release.
 
 * **Windows 10 e 11 x64** · Avvia `Aurum-Windows-x64.exe`. Serve il runtime Microsoft Edge WebView2.

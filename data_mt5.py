@@ -157,6 +157,26 @@ def symbol_info(symbol):
     return mt5.symbol_info(name)
 
 
+def stop_loss_per_lot(info, direction, entry, stop):
+    """Perdita nella valuta del conto. Nessun ordine viene inviato."""
+    distance = abs(entry - stop)
+    if not all(x > 0 for x in (entry, stop, info.trade_tick_size)):
+        return 0.0
+    if not online() and getattr(info, "name", None):
+        order = mt5.ORDER_TYPE_BUY if direction == "BUY" else mt5.ORDER_TYPE_SELL
+        volume = min(info.volume_max, max(info.volume_min, 1.0))
+        if volume <= 0:
+            return 0.0
+        result = mt5.order_calc_profit(order, info.name, volume, entry, stop)
+        if result is None or result >= 0:
+            return 0.0
+        # La risposta del terminale può essere arrotondata alla valuta del conto.
+        tick_loss = getattr(info, "trade_tick_value_loss", 0) or 0
+        return max(-result / volume, distance / info.trade_tick_size * tick_loss)
+    value = getattr(info, "trade_tick_value_loss", None) or info.trade_tick_value
+    return distance / info.trade_tick_size * value
+
+
 def equity():
     if online():
         return data_online.live_equity()

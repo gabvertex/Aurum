@@ -5,7 +5,7 @@ on:
       previous:
         description: Versione di partenza senza v
         required: true
-        default: "1.0.0"
+        default: "1.0.1"
 
 permissions:
   contents: read

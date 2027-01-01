@@ -1,5 +1,78 @@
 # Aurum · Ricerca su sei mercati
 
+## Prova 1.0.2 · sessioni orarie e stop mobili
+
+**Zero mercati convalidati su sei.** Ho confrontato 30 varianti per mercato.
+Nessuna ha superato la selezione sul 2015–2020. Per trasparenza la tabella mostra
+la variante prima in classifica per ciascun mercato, mantenuta identica in tutte le
+prove. Ogni cella indica il totale netto in unità di rischio iniziale (R) e tra
+parentesi il numero di operazioni. Le cifre non sono percentuali di rendimento.
+
+| Mercato | 2021–nov. 2023 | 2024–nov. 2026 | Stessa replica a costi doppi | Archivio precedente |
+|---|---:|---:|---:|---:|
+| Oro | −2,41 (58) | +29,20 (47) | +23,96 | +1,32 (54) |
+| Argento | −7,42 (12) | +16,97 (10) | +16,06 | +0,14 (15) |
+| EUR/USD | −0,50 (65) | −3,44 (23) | −4,97 | −7,09 (173) |
+| GBP/USD | −16,97 (166) | −9,73 (88) | −14,90 | −20,47 (233) |
+| USD/JPY | −20,46 (172) | −13,76 (205) | −24,43 | +0,86 (327) |
+| BTC/USD | −4,02 (43) | −4,79 (31) | −8,61 | −4,61 (431) |
+
+Oro e argento cambiano segno tra le due prove. Anche nella replica positiva entrambi
+restano sotto il minimo di 50 operazioni. Raddoppiando i costi nell'archivio precedente,
+tutti e sei i risultati sono negativi. Il [CSV completo](risultati/verifica_102.csv)
+riporta anche il drawdown e le date effettive.
+
+### Come leggere il test
+
+* **Sviluppo.** Le [180 combinazioni](risultati/sviluppo_102.csv) sono valutate separatamente
+  nel 2015–17 e nel 2018–20. Il punteggio è la media settimanale a costi moltiplicati
+  per 1,5 meno un errore standard. Il valore −1000000 indica campione insufficiente.
+  Vince il punteggio peggiore più alto fra i due periodi. Entrambi devono essere positivi.
+  Le [scelte e le impronte dei file](risultati/selezione_102.json) sono state fissate prima del controllo.
+* **Controlli.** Il 2021–23 e il 2024–26 erano già stati esaminati in altre ricerche.
+  I nuovi archivi orari del 2007–09 e, per Bitcoin, del 2012–novembre 2013 verificano
+  la tenuta in regimi precedenti allo sviluppo. Non costituiscono una prova prospettica.
+  Restano solo il 10–11 dicembre 2026 per metalli e valute e il 27–31 dicembre per BTC.
+  Nessuna operazione valutabile in questi giorni. Le regole giornaliere richiedono
+  almeno 46 giorni di calendario residui. La finestra è troppo breve anche per il criterio
+  dei due anni positivi. Nessun parametro è stato ritoccato sui risultati di controllo.
+* **Soglie per periodo.** Almeno 50 operazioni su almeno 12 settimane attive, due anni
+  positivi, profit factor almeno 1,30, drawdown massimo di 15 R, saldo positivo anche a
+  costi doppi e limite inferiore della media per operazione sopra zero. Il limite usa
+  50.000 ricampionamenti di blocchi di quattro settimane al quantile 0,025/6.
+  La correzione per i sei mercati non elimina il [rischio di sovraottimizzazione](https://www.davidhbailey.com/dhbpapers/backtest-prob.pdf)
+  dovuto alle ricerche ripetute.
+
+### Modelli e ipotesi
+
+Le 12 varianti intraday stimano il risultato netto con regressione ridge per sessione
+o regime di mercato. Il modello si aggiorna ogni mese su 180 o 730 giorni e richiede
+almeno 150 esiti già disponibili. Si valutano le 01, 07 e 13 UTC, tre soglie di ingresso,
+uno stop a 3 ATR orari, un obiettivo di 2 R e una durata massima di sei ore.
+Le 18 varianti giornaliere seguono forza, rottura di canale o ripresa su 20, 60 o 120
+sedute. Lo stop mobile a 1,5 o 3 ATR cambia dalla barra successiva. Si esce entro
+30 barre. Bitcoin ammette solo acquisti.
+
+La simulazione applica lo spread fisso del feed online, salvo BTC con spread proporzionale
+dello 0,04% e commissione totale dello 0,10%. Lo slittamento per lato è il 5% dell'ATR
+orario o il 5% di un quarto dell'ATR giornaliero. Le strategie giornaliere sui mercati
+diversi da BTC includono un costo di finanziamento ipotetico del 5% annuo.
+Sono stime storiche. I costi effettivi dipendono dal broker.
+
+Per ripetere la verifica sul tag v1.0.2 servono gli archivi di sviluppo descritti più
+avanti e DuckDB. La prova ha usato pandas 3.1.2, NumPy 2.5.5 e DuckDB 2.0.1.
+Eseguire `python archivio_102.py` per scaricare i controlli H1 dalle revisioni
+elencate sotto e da [Bitstamp](https://www.bitstamp.net/api/), poi
+`python ricerca_102.py --verifica`. Se i dati o il codice differiscono,
+la verifica si interrompe. Le singole operazioni restano in `dati/controllo_102/trades`.
+
+## Esperimenti precedenti
+
+Per la prova H1 e la verifica M15 separata per acquisti e vendite vedi
+[Segnali e rischio](RISCHIO.md).
+La strategia M15 originale arrotondava lo stop ai decimali del prezzo. Il nuovo metodo
+lo arrotonda verso l'esterno sul passo negoziabile.
+
 **Nessuna regola ha superato l'intero protocollo.** Le simulazioni restano separate dagli
 avvisi operativi. I risultati si possono consultare nel report del mese o nel
 [confronto in CSV](risultati/confronto.csv). Le somme in R esprimono multipli del rischio

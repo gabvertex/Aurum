@@ -232,6 +232,37 @@ def research_table():
     al 29 novembre 2026. La ricerca non attiva alcun segnale.</p>"""
 
 
+def validation_table():
+    """Prova congelata della 1.0.2, indipendente dal mese e dal conto."""
+    data = {}
+    rows = []
+    try:
+        with (HERE / "risultati" / "verifica_102.csv").open(encoding="utf-8", newline="") as f:
+            for record in csv.DictReader(f):
+                data.setdefault(record["simbolo"], {})[record["periodo"]] = record
+        for symbol, periods in data.items():
+            cells = []
+            for period, metric in (("storico", "R"), ("replica", "R"), ("replica", "stress"),
+                                   ("precedente", "R")):
+                record = periods[period]
+                value = fmt_r(float(record[metric])) if int(record["n"]) else "–"
+                cells.append(f'<td class=n>{value}</td>')
+            count = int(periods["replica"]["n"])
+            rows.append(f'<tr><td>{html.escape(symbol)}</td>{"".join(cells)}<td class=n>{count}</td></tr>')
+    except (OSError, KeyError, TypeError, ValueError, csv.Error):
+        return "<p>Verifica 1.0.2 non disponibile.</p>"
+    if not rows:
+        return ""
+    return f"""<h2>Ricerca 1.0.2 · nessuna strategia convalidata</h2>
+    <p>Simulazioni a costi stimati. Ogni riga segue la stessa regola nei diversi periodi.
+    La colonna ×2 raddoppia i costi della replica.</p>
+    <table><tr><th>Mercato</th><th>2021–23</th><th>Replica 2024–26</th><th>Replica ×2</th>
+    <th>Archivio precedente</th><th>Operazioni replica</th></tr>{''.join(rows)}</table>
+    <p>Le prime due prove terminano a novembre. L'archivio precedente copre il 2007–09
+    (2012–novembre 2013 per Bitcoin). Nei pochi giorni aggiuntivi di dicembre 2026
+    nessuna operazione è stata valutabile. Questi risultati sono separati dal registro mensile.</p>"""
+
+
 def report(month):
     """Report mensile in HTML, pronto da stampare o salvare in PDF dal browser."""
     start = pd.Timestamp(f"{month}-01", tz="UTC")
@@ -288,9 +319,10 @@ td,th{{text-align:left;padding:.35rem .5rem;border-bottom:1px solid #d5d2c8}}th{
 <th class=n>Operazioni</th><th class=n>Profit factor</th><th class=n>Risultato</th><th>P2,5 R/op.</th><th>Parametri tarati</th></tr>{''.join(bt)}</table>
 <p class=note>P2,5 indica il percentile 2,5 del risultato medio per operazione ricampionando intere settimane.
 Un valore negativo indica che la stima del vantaggio resta incerta o negativa.</p>
+{validation_table()}
 {research_table()}
-<p class=note>1 R = la perdita se il prezzo colpisce lo stop loss. Risultati passati e backtest non garantiscono
-risultati futuri. Aurum produce segnali da valutare: non apre ordini e non e' consulenza finanziaria.</p></html>"""
+<p class=note>1 R indica il rischio iniziale per operazione. La perdita effettiva può superarlo.
+I risultati passati non garantiscono rendimenti futuri. Aurum non apre ordini e non offre consulenza finanziaria.</p></html>"""
 
 
 def tabella_confronto(c):
