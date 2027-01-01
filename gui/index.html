@@ -24,6 +24,11 @@ body { margin: 0; background: var(--notte); color: var(--carta); font-family: va
 button, a.btn { font: inherit; color: var(--carta); background: transparent; border: 1px solid var(--filo);
        padding: .45rem .9rem; border-radius: 4px; cursor: pointer; text-decoration: none; }
 button:hover, a.btn:hover { border-color: var(--nebbia); }
+#installa { background: var(--oro); color: var(--notte); font-weight: 600; }
+#desktop:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; padding:.7rem 2rem;
+  background:var(--pannello); border-bottom:1px solid var(--filo); font-size:.9rem; }
+#esito { margin-right:auto; }
+#desktop button:disabled { opacity:.65; cursor:wait; }
 button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--oro); outline-offset: 2px; }
 h2 { font-weight: 600; font-size: 1.05rem; margin: 0 0 .9rem; }
 .quiet { color: var(--nebbia); }
@@ -142,14 +147,22 @@ footer { color: var(--nebbia); font-size: .85rem; padding: 0 2rem 2rem; max-widt
 </head>
 <body>
 <header>
-  <div class="marchio"><img src="/aurum.svg" alt="" width="34" height="34"><b>Aurum</b> analisi oro e Forex</div>
+  <div class="marchio"><img src="/aurum.svg" alt="" width="34" height="34"><b>Aurum</b> Metalli, Forex e Bitcoin</div>
   <div class="stato" role="status"><span class="punto" id="punto"></span><span id="mt5">Collegamento ai prezzi...</span></div>
   <span class="quiet" id="ora"></span>
-  <button id="aggiorna" type="button">Aggiorna ora</button>
+  <button id="aggiorna" type="button">Ricalcola analisi</button>
   <button id="pausa" type="button">Metti in pausa i segnali</button>
   <a class="btn" id="report" href="/report" target="_blank" rel="noopener">Apri il report del mese</a>
   <button id="campanella" type="button" aria-expanded="false" aria-controls="pannello">Notifiche<span class="conta" id="nonlette" hidden></span></button>
 </header>
+<div id="desktop" hidden>
+  <b id="installata"></b>
+  <span id="esito" class="quiet" role="status"></span>
+  <button id="installa" type="button" hidden></button>
+  <button id="cerca" type="button">Cerca aggiornamenti</button>
+  <button id="chiavi" type="button" title="Modifica .env e riavvia Aurum">Configura chiavi</button>
+  <button id="cartella" type="button">Cartella dati</button>
+</div>
 <div class="pila" id="pila" role="status" aria-live="polite"></div>
 <aside class="pannello" id="pannello" aria-label="Notifiche" hidden>
   <header><h2>Notifiche</h2><button id="p-chiudi" type="button">Chiudi</button></header>
@@ -183,6 +196,7 @@ footer { color: var(--nebbia); font-size: .85rem; padding: 0 2rem 2rem; max-widt
       </svg>
       <p class="quiet" id="soglia" style="margin:.3rem 0 0"></p>
       <div id="f-segnale"></div>
+      <div id="f-verifica" class="scorre"></div>
       <div class="moduli" id="f-moduli"></div>
       <dl class="tecnica" id="f-tecnica"></dl>
       <div id="f-eventi"></div>
@@ -222,7 +236,7 @@ footer { color: var(--nebbia); font-size: .85rem; padding: 0 2rem 2rem; max-widt
 <script>
 const NOMI = { structure: "Struttura", trigger: "Trigger di entrata", dollar_yields: "Dollaro e tassi reali",
                macro: "Macro USA", news: "Notizie e geopolitica (AI)", cot: "Posizioni dei fondi" };
-const TV = { XAUUSD: "OANDA:XAUUSD", XAGUSD: "OANDA:XAGUSD", EURUSD: "FX:EURUSD", GBPUSD: "FX:GBPUSD", USDJPY: "FX:USDJPY" };
+const TV = { BTCUSD: "BITSTAMP:BTCUSD", XAUUSD: "OANDA:XAUUSD", XAGUSD: "OANDA:XAGUSD", EURUSD: "FX:EURUSD", GBPUSD: "FX:GBPUSD", USDJPY: "FX:USDJPY" };
 const LIVELLI = { PDH: "Massimo di ieri", PDL: "Minimo di ieri", PWH: "Massimo sett. scorsa", PWL: "Minimo sett. scorsa",
                   daily_open: "Apertura di oggi", weekly_open: "Apertura della settimana",
                   asian_high: "Massimo sessione asiatica", asian_low: "Minimo sessione asiatica",
@@ -249,9 +263,9 @@ const STATI = { active: "Aperto", tp1_hit: "TP1 preso, stop a pareggio" };
 
 function fiducia(s) {
   const c = s.confidence;
-  if (s.ml_probability) return `<p class="fiducia"><b>${Math.round(s.ml_probability * 100)}%</b><span>Fiducia: probabilità di chiudere in guadagno stimata dal filtro ML. Filtro in prova: usa questo segnale solo su un conto demo.</span></p>`;
-  if (!c?.pct) return `<p class="fiducia"><b>–</b><span>Fiducia non stimabile: pochi segnali simili nello storico</span></p>`;
-  return `<p class="fiducia ${c.pct < c.pari ? "sotto" : ""}"><b>${c.pct}%</b><span>Fiducia: probabilità di chiudere in guadagno, da ${c.n} segnali simili nello storico. Per andare in pari serve il ${c.pari}%.${c.pct < c.pari ? " Nello storico questo tipo di segnale ha perso." : ""}</span></p>`;
+  if (s.ml_probability != null) return `<p class="fiducia"><b>${Math.round(s.ml_probability * 100)}%</b><span>Stima del modello ML non calibrata. Usa questo segnale solo su un conto demo.</span></p>`;
+  if (c?.pct == null) return `<p class="fiducia"><b>–</b><span>Campione insufficiente per stimare la frequenza di successo.</span></p>`;
+  return `<p class="fiducia ${c.pct < c.pari ? "sotto" : ""}"><b>${c.pct}%</b><span>Operazioni positive su ${c.n} casi tecnici simili nello storico. Il pareggio storico è al ${c.pari}%.</span></p>`;
 }
 
 // un segnale: aperto (con prezzo e risultato aggiornati ogni minuto) oppure appena trovato ma non inviato
@@ -300,7 +314,7 @@ function fuoco(rep, soglia) {
     $("f-previsione").textContent = "Analisi non disponibile per ora: il motivo è nelle notifiche";
     $("lancetta").style.transform = "translateX(300px)";
     $("soglia").textContent = "";
-    ["f-moduli", "f-tecnica", "f-eventi"].forEach(i => $(i).innerHTML = "");
+    ["f-moduli", "f-tecnica", "f-eventi", "f-verifica"].forEach(i => $(i).innerHTML = "");
     $("f-segnale").innerHTML = apertiDi(rep.symbol).map(scheda).join("");
     return;
   }
@@ -308,19 +322,41 @@ function fuoco(rep, soglia) {
   $("f-prezzo").textContent = num(rep.bid, d);
   $("f-punteggio").textContent = segno(rep.total);
   $("f-punteggio").className = "punteggio " + (rep.total > 10 ? "su" : rep.total < -10 ? "giu" : "");
-  $("f-previsione").textContent = `Previsione ${rep.bias}`;
+  $("f-previsione").textContent = rep.stale ? "Prezzo non aggiornato" : `Tendenza ${rep.bias}`;
   $("lancetta").style.transform = `translateX(${X(rep.total)}px)`;
   $("zona-giu").setAttribute("x", 20); $("zona-giu").setAttribute("width", X(-soglia) - 20);
   $("zona-su").setAttribute("x", X(soglia)); $("zona-su").setAttribute("width", 580 - X(soglia));
-  const deb = rep.soglia_debole;
-  $("soglia").textContent = (deb == null ? `Un segnale è possibile solo nelle zone colorate, oltre ±${soglia}.`
-    : `Nelle zone colorate, oltre ±${soglia}, può arrivare un segnale pieno. Da ±${deb} a ±${soglia} solo un segnale debole.`)
-    + " Parte solo se nello storico segnali simili non hanno perso.";
+  $("soglia").textContent = (rep.validation_block ? "Solo analisi · " + rep.validation_block + ". "
+    : `Soglia del segnale pieno ±${soglia}. `) + "Il punteggio misura la direzione e la forza della tendenza."
+    + (rep.last_close ? ` Ultima chiusura M15 del ${ora(rep.last_close)}.` : "")
+    + (rep.online ? " Spread e lotti simulati." : "")
+    + (rep.symbol === "BTCUSD" ? " Bitcoin in dollari · giornata UTC · grafico Bitstamp indicativo." : "");
 
   const aperti = apertiDi(rep.symbol), nuovo = rep.signal || rep.weak;
   const schede = [...aperti, ...(nuovo && !aperti.length ? [nuovo] : [])];
   $("f-segnale").innerHTML = schede.map(scheda).join("")
     || `<div class="segnale"><p style="margin:0">Nessun segnale ora: ${esc(rep.no_signal || "condizioni non soddisfatte")}.</p></div>`;
+  if (rep.validation_block && !schede.length && !rep.stale && rep.no_shadow) {
+    $("f-segnale").innerHTML = `<div class="segnale">Nessuno scenario tecnico simulato. ${esc(rep.no_shadow)}.</div>`;
+  }
+  if (rep.shadow && rep.validation_block && !schede.length) {
+    const sim = rep.shadow;
+    $("f-segnale").innerHTML = `<div class="segnale"><p class="debole">Simulazione tecnica · nessun invio</p>
+      <p>${sim.direction === "BUY" ? "Scenario rialzista" : "Scenario ribassista"} a ${num(sim.entry, d)}</p>
+      <p class="quiet">Costo stimato fino a ${num(sim.cost_r)} R nelle ipotesi del modello.</p>
+      <dl class="livelli"><div><dt>Stop simulato</dt><dd>${num(sim.stop_loss, d)}</dd></div>
+      <div><dt>Obiettivo simulato</dt><dd>${num(sim.take_profits[0], d)}</dd></div></dl></div>`;
+  }
+
+  const check = rep.validation_stats;
+  const storico = (nome, s) => !s ? "" : `<tr><td>${nome}</td><td class="n">${num(s.operazioni, 0)}</td>
+    <td class="n">${num(s.profit_factor)}</td><td class="n">${s.totale_R == null ? "–" : r(s.totale_R)}</td>
+    <td class="n">${num(s.max_drawdown_R, 1)}</td></tr>`;
+  $("f-verifica").innerHTML = check ? `<h3>Verifica fuori campione</h3>
+    <table><thead><tr><th>Metodo</th><th class="n">Casi</th><th class="n">Profit factor</th>
+    <th class="n">Totale</th><th class="n">Calo max (R)</th></tr></thead>
+    <tbody>${storico("Tecnica", check.fuori_campione)}${storico("Con ML", check.fuori_campione_con_ml)}</tbody></table>
+    <p class="quiet">Storico completo · ${esc(check.periodo)}<br>${esc(check.fonte_dati)}</p>` : "";
 
   $("f-moduli").innerHTML = Object.entries(rep.scores).map(([k, v]) => {
     const w = v == null ? 0 : Math.abs(v) / 2, left = v < 0 ? 50 - w : 50;
@@ -351,7 +387,8 @@ function fuoco(rep, soglia) {
 function etichetta(rep) {
   const a = apertiDi(rep.symbol)[0], s = a || rep.signal || rep.weak, verso = s?.direction === "BUY" ? "compra" : "vendi";
   if (a) return `Segnale${a.weak ? " debole" : ""} aperto: ${verso}${a.now_r == null ? "" : ", " + r(a.now_r)}`;
-  return rep.error ? "non disponibile" : s ? `Segnale${s.weak ? " debole" : ""}: ${verso}` : rep.bias;
+  return rep.error ? "non disponibile" : rep.stale ? "prezzo fermo" : s ? `Segnale${s.weak ? " debole" : ""}: ${verso}`
+    : rep.validation_block ? "solo analisi" : rep.bias;
 }
 
 function mercati(reps) {
@@ -503,6 +540,41 @@ $("pausa").onclick = async () => {
                                       : "Segnali ripartiti.");
 };
 $("report").href = "/report?mese=" + new Date().toISOString().slice(0, 7);
+let controllo, richiesta = 0;
+async function desktop(action = "") {
+  const id = ++richiesta;
+  clearTimeout(controllo);
+  try {
+    const r = await fetch("/api/desktop" + (action ? "/" + action : ""),
+      action ? {method:"POST", headers:{"X-Aurum":"desktop"}} : {});
+    if (r.status === 404) return;
+    if (!r.ok) throw Error();
+    const u = await r.json();
+    if (id !== richiesta) return;
+    $("desktop").hidden = false;
+    $("installata").textContent = "Aurum " + u.version;
+    $("esito").textContent = u.message;
+    $("installa").hidden = !u.tag;
+    $("installa").textContent = "Aggiorna a " + u.tag;
+    $("installa").disabled = $("cerca").disabled = u.busy;
+    $("installa").onclick = () => {
+      const info = u.system === "Windows" ? "Aurum si chiuderà e si riaprirà dopo l’installazione." :
+        u.system === "Darwin" ? "Al termine chiudi Aurum e sposta la nuova app in Applicazioni." :
+        "Al termine chiudi Aurum e conferma l’installazione del pacchetto .deb.";
+      if (confirm("Scaricare Aurum " + u.tag + "? " + info)) desktop("install");
+    };
+    document.querySelector('a[download]').onclick = e => { e.preventDefault(); desktop("csv"); };
+    controllo = setTimeout(() => desktop(), u.busy ? 800 : 30000);
+  } catch {
+    if (id !== richiesta) return;
+    $("esito").textContent = "Controllo temporaneamente indisponibile";
+    controllo = setTimeout(() => desktop(), 10000);
+  }
+}
+$("cerca").onclick = () => desktop("check");
+$("cartella").onclick = () => desktop("profile");
+$("chiavi").onclick = () => desktop("keys");
+desktop();
 grafico(scelto);
 carica();
 setInterval(carica, 15000);

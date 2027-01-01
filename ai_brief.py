@@ -13,7 +13,9 @@ import xkiro
 
 log = logging.getLogger(__name__)
 
-SYSTEM = """Sei l'analista di supporto di un sistema quantitativo su oro (XAUUSD) e Forex.
+SYSTEM = """Sei l'analista di supporto di un sistema quantitativo su metalli, Forex e Bitcoin (BTCUSD).
+Per Bitcoin usa solo i dati tecnici e gli eventi forniti, senza inferire la direzione da oro o dollaro.
+Se il report indica solo analisi o prezzi vecchi, non suggerire ingressi.
 Ricevi l'output gia' calcolato dal sistema: punteggi dei moduli (da -100 a +100, positivo = rialzista
 per il simbolo), motivazioni, livelli chiave, eventi macro in arrivo ed eventuale segnale.
 Regole:

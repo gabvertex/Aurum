@@ -1,10 +1,44 @@
-# Aurum: analisi oro (XAUUSD), argento e Forex
+# Aurum · Oro, argento, Forex e Bitcoin
+
+## Scarica Aurum Desktop
+
+| Sistema | Ultima versione stabile |
+|---|---|
+| Windows 10/11 x64 con WebView2 | [Installer .exe](https://github.com/gabrieleforestieri0912-lab/Aurum/releases/latest/download/Aurum-Windows-x64.exe) |
+| macOS con Apple Silicon | [App .zip per M1 e successivi](https://github.com/gabrieleforestieri0912-lab/Aurum/releases/latest/download/Aurum-macOS-arm64.zip) |
+| macOS Intel | [App .zip per Intel](https://github.com/gabrieleforestieri0912-lab/Aurum/releases/latest/download/Aurum-macOS-x86_64.zip) |
+| Ubuntu 24.04 amd64 | [Pacchetto .deb](https://github.com/gabrieleforestieri0912-lab/Aurum/releases/latest/download/Aurum-Linux-amd64.deb) |
+
+Su Windows esegui l'installer. Su Mac estrai lo ZIP e sposta Aurum in Applicazioni.
+Su Ubuntu apri il pacchetto con il gestore software. I pacchetti non hanno una firma
+commerciale né notarizzazione Apple. Il sistema può mostrare un avviso o bloccare l'avvio.
+Le [release](https://github.com/gabrieleforestieri0912-lab/Aurum/releases) includono i valori SHA-256.
+
+Al primo avvio, apri **Configura chiavi**. Su Windows puoi usare il terminale MetaTrader 5
+già collegato al conto. Per Twelve Data inserisci `TWELVEDATA_API_KEY` e `CAPITALE_CONTO`
+e su Windows anche `FONTE_DATI=online`. Salva e riavvia. Telegram è facoltativo.
+Chiudere la finestra ferma le analisi.
+
+**Cartella dati** apre il tuo profilo. Se passi dai sorgenti, chiudi entrambe le versioni e
+copia nel nuovo profilo i tuoi `.env`, `config.local.yaml` e `trading.db` dopo aver conservato
+una copia di sicurezza. Il programma non importa automaticamente i dati del repository.
+
+* Windows · `%LOCALAPPDATA%\Aurum\Profilo`
+* macOS · `~/Library/Application Support/Aurum`
+* Ubuntu · `~/.local/share/aurum` o `$XDG_DATA_HOME/aurum`
+
+Aurum Desktop verifica le release stabili all'avvio e ogni ora. Puoi usare **Cerca aggiornamenti**
+anche se disattivi il controllo automatico con `auto_update: {enabled: false}` in `config.local.yaml`.
+Quando compare **Aggiorna a v…**, conferma per scaricare il pacchetto per il tuo sistema.
+Aurum controlla dimensione e SHA-256 forniti da GitHub. Su Windows si chiude e il programma di
+installazione lo riapre. Su Mac sostituisci l'app in Applicazioni e su Ubuntu conferma
+nel gestore pacchetti. I dati personali rimangono nel profilo.
 
 > **Avvertenza.** Aurum produce analisi e segnali a scopo informativo e di studio. Non è consulenza
 > finanziaria e non apre ordini. Il trading con leva comporta un rischio elevato di perdita:
 > ogni decisione resta tua.
 
-> **English.** Aurum analyses gold (XAUUSD), silver (XAGUSD, MetaTrader 5 only) and forex pairs every five minutes: it reads prices
+> **English.** Aurum analyses gold (XAUUSD), silver (XAGUSD), Bitcoin (BTCUSD) and forex pairs every five minutes. It reads prices
 > from MetaTrader 5, combines technical, macro and news modules (with Claude classifying the
 > headlines), and sends signals with entry, stop, targets and lot size to Telegram. It never
 > places orders. It includes a local web dashboard, backtesting and walk-forward testing.
@@ -14,9 +48,30 @@
 > (`main`, fast-forward only; personal settings go in `config.local.yaml`). It is for study only
 > and is not financial advice.
 
-## Installazione veloce (si aggiorna da solo)
+## Stato dei segnali
 
-Per chi vuole solo usare Aurum. Un comando scarica Aurum in Documenti con git, prepara Python e le
+Per impostazione predefinita Aurum mostra **solo analisi e simulazioni** finché il singolo
+mercato non supera la verifica fuori campione. I risultati del metodo precedente, incluso
+il modello sull'oro, restano consultabili ma non abilitano gli invii. I segnali già aperti
+continuano a essere seguiti. Vedi [la ricerca su sei mercati](RICERCA.md) e
+[la revisione iniziale](REVISIONE.md).
+
+**Bitcoin in dollari** è nella lista dei mercati. Se hai definito `symbols` in
+`config.local.yaml`, aggiungi `BTCUSD` anche lì. Con MT5 Aurum cerca BTCUSD e varianti
+come XBTUSD e usa il contratto del broker. Con [Twelve Data](https://twelvedata.com/exchanges/digital_currency)
+usa BTC/USD, anche nel fine settimana. Il grafico Bitstamp è indicativo e può differire dal feed.
+La parte tecnica usa giorni UTC per i livelli e per il backtest BTC. Le candele D1 di MT5
+seguono l'orario del broker. Rimane il blocco per eventi USD ad alto impatto. Il motore
+esclude i punteggi macro, DXY, COT e notizie su oro e dollaro dal calcolo per Bitcoin.
+
+Nel feed online 1 lotto BTC equivale per ipotesi a 1 BTC e lo spread fisso vale 20 USD.
+Per entrambi i feed il modello di costo BTC assume una commissione totale dello 0,10%
+(`backtest.bitcoin_fee_bps` pari a 10), in aggiunta a `commission_price`. Sono ipotesi
+di simulazione, da confrontare con il contratto effettivo.
+
+## Alternativa per sviluppatori · installazione dai sorgenti
+
+Un comando scarica Aurum in Documenti con git, prepara Python e le
 librerie, crea il file `.env` da compilare e il collegamento **Aurum** sul Desktop. Se mancano Git o
 Python li installa (su Windows con winget, chiedendo conferma).
 
@@ -75,7 +130,7 @@ l'ora; nello storico si vede quante volte si è ripetuto. Senza Telegram configu
 
 **Le notizie e la macro aiutano?** Per ogni analisi Aurum registra anche il segnale che avrebbe dato la
 sola parte tecnica (tabella `ombra` in `trading.db`), con le stesse regole: calendario, spread, limiti di
-perdita, massimo 3 al giorno, uno solo alla volta. Non viene mai inviato, ma viene seguito fino a TP o
+perdita e un solo segnale tecnico per simbolo alla volta. Non viene mai inviato, ma viene seguito fino a TP o
 stop. L'interfaccia e il report mensile confrontano i due tipi in R per operazione; il verdetto arriva
 dopo almeno 30 operazioni chiuse per tipo.
 
@@ -97,7 +152,7 @@ stessi prezzi del broker. Gli alert via webhook di TradingView non sono usati: r
 pagamento e un indirizzo pubblico su internet, contro la scelta di far girare tutto in locale.
 
 
-Prima versione del sistema descritto nella *Specifica tecnica v1.1*. Analizza oro e coppie Forex
+Il motore analizza metalli, Bitcoin e coppie Forex
 con MetaTrader 5, combina analisi tecnica, macro, COT e notizie lette da Claude, e invia **un solo
 segnale** (il migliore) su Telegram quando tutte le condizioni sono rispettate. Non apre ordini da solo.
 
@@ -118,19 +173,16 @@ segnale** (il migliore) su Telegram quando tutte le condizioni sono rispettate. 
 4. Filtri: soglia, trigger nella stessa direzione, H4 non fortemente contrario, nessun evento
    ad alto impatto (calendario Forex Factory), spread, limiti di perdita giornaliera/settimanale,
    niente duplicati.
-   Se il punteggio è sotto la soglia (35) ma almeno 10 e tutti gli altri filtri sono rispettati, parte
-   un **segnale debole** (`weak_signals` in `config.yaml`): etichetta chiara, lotti calcolati sullo 0,5%
-   di rischio, risultati contati a parte. `min_score: null` li spegne.
-   **Niente segnale se la fiducia è sotto il pareggio**: con lo storico di dicembre 2026 (3 anni, sola parte
-   tecnica) nessun mercato ci arriva (vinte 28-35%, pareggio 35-37%). Fa eccezione l'oro, dove per i soli segnali pieni decide
-   il filtro di machine learning: fuori campione 115 operazioni, 45% vinte, +24,7 R. È **in prova, solo su conto demo**:
-   i segnali sono rarissimi (il modello di oggi, rifatto sui 3 anni di storico, ne lascia passare 3 in tutto). Abbassare
-   `min_prob` non è una soluzione: a 0,38, 0,40 e 0,45 i risultati cambiano molto e nessuno supera i criteri. Si spegne con `"attivo": false` in
-   `parametri/XAUUSD.json`. Gli altri mercati restano analisi.
+   Con `require_validation: true` anche il punteggio tecnico deve superare la soglia nella direzione
+   proposta. I segnali deboli restano esclusi perché non validati. Senza modello ML servono almeno
+   50 casi nella stessa fascia tecnica e una frequenza di successo almeno pari al pareggio storico.
+   Il filtro ML, quando attivo, usa invece la soglia del modello. La sua stima non è calibrata.
+   Il costo stimato di spread, commissioni e slittamento sui due lati non può superare
+   `risk.max_cost_r` (0,20 R). Il controllo precede l'invio e vale anche in simulazione.
    I segnali della sola parte tecnica si contano comunque nella pagina, senza inviarli.
 5. Entrata, SL (oltre l'ultimo swing, tra 1 e 4 ATR), **un solo take profit** 1:2 su tutta la posizione, lotti per
    l'1% di rischio letti dai dati del simbolo MT5. Stop e take profit vanno scritti subito nell'ordine: così chiude
-   il broker e il risultato di Aurum è quello di chi ha seguito il segnale. Accanto ai lotti c'è il conto su cui sono
+   il broker. I risultati di Aurum sono teorici e possono differire dalle esecuzioni. Accanto ai lotti c'è il conto su cui sono
    calcolati (ultime 3 cifre, server, capitale): deve essere quello su cui operi. Si entra solo nella fascia di prezzo
    indicata (0,25 R attorno all'entrata, `max_entry_drift_r`): se il prezzo ne esce, Aurum avvisa che l'entrata è chiusa. Controllo obbligatorio BUY: SL < entrata < TP, SELL: TP < entrata < SL.
    Ogni segnale porta la **fiducia**: la percentuale di operazioni simili (stesso simbolo, stessa fascia di
@@ -199,7 +251,7 @@ Differenze rispetto a Windows con MetaTrader 5:
 | --- | --- | --- |
 | Prezzo | quello del tuo broker, dal vivo | chiusura dell'ultima candela M15 (fino a 15 minuti di ritardo); i segnali nascono comunque alla chiusura della M15 |
 | Argento (XAGUSD) | sì | no: non è nel piano gratuito, Aurum lo salta |
-| Spread | reale | fisso: 0,30 USD sull'oro, 1,2 pip sul Forex |
+| Spread | reale | fisso, 0,30 USD sull'oro, 20 USD su BTC, 1,2 pip sul Forex |
 | Capitale per i lotti | letto dal conto | `CAPITALE_CONTO` nel `.env`, in dollari |
 | Segnali aperti seguiti su | candele M1 | candele M15 |
 | Indice del dollaro (DXY) | calcolato dalle 6 coppie del broker | non usato, per restare nel limite gratuito; resta il tasso reale |
@@ -237,13 +289,23 @@ python -m pytest
 Prima di fidarti dei segnali, prova la strategia sullo storico del tuo broker (MT5 aperto):
 ```powershell
 python backtest.py --symbol XAUUSD --years 3
+python backtest.py --symbol BTCUSD --years 3
 ```
 Senza MT5, con storico reale scaricato da Twelve Data (chiave gratuita `TWELVEDATA_API_KEY` nel `.env`;
 lo storico resta in `dati/<simbolo>_M15.csv`):
 ```powershell
 python backtest.py --symbol XAUUSD --online --years 3
+python backtest.py --symbol BTCUSD --online --years 3
 ```
 Con lo storico online lo spread è fisso (valore tipico in `data_online.py`), con MT5 è quello reale.
+Con `--csv` l'eventuale colonna `spread` è in punti. Quando manca, si applica lo stesso
+spread simulato del feed online. Per i CSV i risultati finiscono in `dati/verifica`,
+separati dai parametri del sistema live. Puoi cambiare cartella con `--output-dir`.
+Per CSV e Twelve Data si isolano le barre M15 fuori sessione prima del calcolo.
+Il filtro segue gli orari di riferimento di New York descritti in [RICERCA.md](RICERCA.md).
+Le barre MT5 mantengono gli orari del broker. Se contengono prezzi del sabato su mercati
+diversi da Bitcoin, il backtest resta diagnostico. Per questi strumenti gli ingressi
+del sabato UTC sono esclusi anche dal vivo.
 
 La prima volta calcola i punteggi candela per candela (circa 2 minuti per anno di storico), poi li
 tiene in `backtest_cache_<simbolo>.pkl` e le prove successive durano secondi. Se MT5 non dà abbastanza
@@ -251,14 +313,21 @@ storico, in *Strumenti → Opzioni → Grafici* alza "Max barre nel grafico".
 
 Stampa due risultati:
 1. **Parametri di `config.yaml` su tutto il periodo**: solo indicativo.
-2. **Walk-forward**: sceglie soglia e peso del trigger su 6 mesi e li prova sui 2 mesi successivi, poi
-   scorre avanti. Conta solo questo: sono operazioni su dati mai visti in taratura.
+2. **Walk-forward**. Sceglie soglia e peso del trigger su 6 mesi, massimizzando la media
+   in R meno l'errore standard campionario. Li prova sui 2 mesi successivi, poi scorre avanti.
+   Ogni finestra si ferma all'ultima candela chiusa entro il confine e scarta le operazioni
+   ancora aperte. Le finestre ripartono senza posizioni e con limiti di rischio azzerati.
    Stampa anche lo stesso walk-forward **con il filtro di machine learning** (`ml.py`, regressione
    logistica allenata solo sulle operazioni precedenti al periodo di prova).
 
 Alla fine scrive `parametri/<simbolo>.json`: soglia e peso del trigger tarati sugli ultimi 6 mesi e,
 solo se ha migliorato il risultato fuori campione, il modello ML. Il sistema live li usa **solo se i
-criteri di successo sono superati** (`"attivo": true`); altrimenti resta sui valori di `config.yaml`.
+criteri di successo sono superati** e se metodo, configurazione tecnica, parametri di rischio
+e fonte (MT5 o Twelve Data) corrispondono. Un CSV è solo diagnostico. La verifica scade
+90 giorni dopo l'ultima candela. Servono almeno 50 operazioni in 12 settimane distinte,
+profit factor ≥ 1,30 e drawdown ≤ 15 R. Ricampionando le settimane con operazioni 4.000 volte
+con reinserimento, anche il percentile 2,5 della media in R deve essere positivo.
+Questo controllo non esclude sovraottimizzazione o cambi di regime.
 Ripeti la taratura una volta al mese per ogni simbolo.
 
 Statistiche: operazioni, win rate, profit factor, expectancy e drawdown in R (1R = la perdita di uno
@@ -266,7 +335,9 @@ stop pieno), Sharpe. Tutte le operazioni finiscono in `backtest_<simbolo>.csv`. 
 passare al demo sono in `config.yaml → backtest.success` (Appendice B: decidili tu).
 
 Il backtest usa le stesse funzioni del sistema live, solo con i dati disponibili in ogni istante,
-con spread del broker, slippage, commissioni e uscita dopo 24 ore. Misura **solo la parte tecnica**:
+con spread, slippage, commissioni e uscita dopo 96 barre M15. Dal vivo il monitoraggio
+continua fino a stop o target. Online si saltano le barre iniziate prima del segnale, perciò
+un movimento nella prima frazione di candela può sfuggire. Il backtest misura **solo la parte tecnica**:
 macro, notizie, COT e calendario non hanno uno storico "come era allora" facile da ricostruire.
 Le candele H1/H4/D1 sono ricostruite dalle M15 e lo SL/TP è controllato su candele M15 (se in una
 candela si toccano entrambi, conta lo SL).
@@ -323,6 +394,14 @@ cambiare senza preavviso: se uno sparisce, sostituiscilo in `ai.xkiro_models` (e
 - Dashboard web, PostgreSQL (ora SQLite), Volume Profile / CVD, Order/Breaker/Mitigation Block,
   surprise dei dati macro rispetto alle previsioni, altre banche centrali
 - Esecuzione automatica degli ordini (volutamente esclusa: decisione di Appendice B)
+
+## Pubblicare una versione desktop
+
+Aggiorna `VERSION` nel formato `1.2.3` e `installa/RELEASE.md`, poi invia le modifiche a
+`main`. Su GitHub apri **Actions → Aurum Desktop → Run workflow** e scegli `main`.
+In alternativa invia il tag corrispondente, ad esempio `v1.2.3`. Usa un numero nuovo
+per ogni release. Il workflow esegue i test, compila i quattro pacchetti e pubblica
+la release solo se tutti i controlli riescono. Un semplice commit non aggiorna le app.
 
 ## Licenza
 

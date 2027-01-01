@@ -1,0 +1,64 @@
+{
+  "impronta": "0a33a34d5e0ee0a9cfe6bf3acbe1ef73479d3f711d27f56b4cc92ece6ffcf737",
+  "dati": {
+    "XAGUSD": {
+      "originali": 383195,
+      "utilizzabili": 374327,
+      "assenze": 22608,
+      "scarti": {
+        "fuori_sessione": 8868
+      },
+      "sabato_utc": 0
+    },
+    "GBPUSD": {
+      "originali": 418344,
+      "utilizzabili": 408797,
+      "assenze": 5782,
+      "scarti": {
+        "fuori_sessione": 9547
+      },
+      "sabato_utc": 0
+    },
+    "USDJPY": {
+      "originali": 419664,
+      "utilizzabili": 410085,
+      "assenze": 4493,
+      "scarti": {
+        "fuori_sessione": 9579
+      },
+      "sabato_utc": 0
+    }
+  },
+  "scelte": {
+    "XAGUSD_H1": {
+      "regola": "rsi_00_8h",
+      "candidati": 54,
+      "ammesso": false
+    },
+    "XAGUSD_D1": {
+      "regola": "canale_10_3g",
+      "candidati": 56,
+      "ammesso": false
+    },
+    "GBPUSD_H1": {
+      "regola": "rottura_12_4h",
+      "candidati": 54,
+      "ammesso": false
+    },
+    "GBPUSD_D1": {
+      "regola": "inversione_30_10g",
+      "candidati": 56,
+      "ammesso": false
+    },
+    "USDJPY_H1": {
+      "regola": "rottura_08_8h",
+      "candidati": 54,
+      "ammesso": false
+    },
+    "USDJPY_D1": {
+      "regola": "rsi_breve_30_3g",
+      "candidati": 56,
+      "ammesso": false
+    }
+  }
+}

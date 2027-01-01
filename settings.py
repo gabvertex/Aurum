@@ -5,8 +5,16 @@ config.local.yaml contiene solo le voci da cambiare, con la stessa struttura di 
 trova mai modifiche locali a config.yaml e non si blocca.
 """
 from pathlib import Path
+import sys
 
 import yaml
+
+
+DESKTOP = getattr(sys, "frozen", False) or (Path(__file__).parent / "desktop-install").is_file()
+
+
+def parameters():
+    return Path(__file__).parent / "parametri" if DESKTOP else Path("parametri")
 
 
 def merge(base, local):
@@ -20,7 +28,7 @@ def merge(base, local):
 def load(path="config.yaml"):
     path = Path(path)
     cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
-    local = path.with_name("config.local.yaml")
+    local = Path("config.local.yaml") if DESKTOP else path.with_name("config.local.yaml")
     if local.exists():
         mine = yaml.safe_load(local.read_text(encoding="utf-8"))
         if mine is not None and not isinstance(mine, dict):

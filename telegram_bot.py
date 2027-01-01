@@ -67,11 +67,11 @@ def confidence_lines(s):
     """La percentuale viene da operazioni simili nello storico, non dal punteggio ne' dall'AI."""
     c = s.get("confidence")
     if s.get("ml_probability"):
-        return [f"FIDUCIA: {s['ml_probability']:.0%} di probabilita' di chiudere in guadagno, stimata dal filtro ML",
+        return [f"FIDUCIA: {s['ml_probability']:.0%} secondo il modello ML (stima non calibrata)",
                 "FILTRO IN PROVA: usa questo segnale solo su un conto demo."]
     if not isinstance(c, dict):
         return ["FIDUCIA: non stimabile, pochi segnali simili nello storico"]
-    out = [f"FIDUCIA: {c['pct']}% di probabilita' di chiudere in guadagno",
+    out = [f"FIDUCIA: {c['pct']}% di operazioni storiche positive",
            f"(da {c['n']} segnali simili nello storico; per andare in pari serve il {c['pari']}%)"]
     if c["pct"] < c["pari"]:
         out.append("Attenzione: nello storico i segnali di questo tipo hanno perso soldi.")
@@ -97,6 +97,8 @@ def format_signal(s, why_best=None):
     if s.get("lots"):
         lines.append(f"Lotti suggeriti: {s['lots']:g}" + (
             f" ({s['account']}, rischio {s['risk_pct']:g}%). Su un altro conto questi lotti sono sbagliati." if s.get("account") else ""))
+    if s.get("online"):
+        lines.append("Prezzo di chiusura M15, spread e contratto simulati. Verifica prezzi e lotti sul broker.")
     inv = s["invalidation"]
     lines += [f"Forza del punteggio: {abs(s['score']):.0f} su 100",
               f"Entrata possibile fino alle: {s['valid_until_utc'][11:16]} UTC",

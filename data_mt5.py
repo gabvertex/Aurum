@@ -61,6 +61,14 @@ def broker_name(symbol):
     if not name:
         order = lambda s: (not s.visible, len(s.name))
         found = sorted(mt5.symbols_get(group=f"*{symbol}*") or [], key=order)
+        if symbol.upper() == "BTCUSD":
+            # Evita BTCUSDT o BTCUSDC anche se sono gli unici simboli visibili.
+            found = []
+            for alias in ("BTCUSD", "XBTUSD", "BTC-USD", "BTC/USD"):
+                found = sorted((s for s in mt5.symbols_get(group=f"*{alias}*") or []
+                                if s.currency_profit == "USD" and re.match(rf"^{alias}(?![TC])", s.name)), key=order)
+                if found:
+                    break
         metal = METALS.get(symbol.upper())
         if not found and metal:
             found = sorted((s for s in mt5.symbols_get(group=f"*{metal[0]}*") or [] if _is_spot(s, *metal)), key=order)
@@ -97,7 +105,7 @@ def server_offset(cfg_value, symbol):
     if tick:
         diff = tick.time - time.time()
         guess = round(diff / 1800) * 1800
-        if abs(diff - guess) < 120:  # tick fresco: la stima e' affidabile
+        if abs(guess) <= 14 * 3600 and abs(diff - guess) < 120:
             _offset_sec = guess
     if _offset_sec is None:
         raise RuntimeError("Impossibile stimare il fuso del broker (mercato chiuso?): "
@@ -119,7 +127,8 @@ def candles(symbol, tf, bars, offset_sec):
 
 def candles_since(symbol, tf, start_utc, offset_sec):
     if online():
-        return data_online.live_candles_since(symbol, start_utc)
+        bars = data_online.live_candles_since(symbol, start_utc)
+        return bars[bars.time >= pd.Timestamp(start_utc)]  # niente massimi/minimi precedenti al segnale
     start = datetime.fromtimestamp(start_utc.timestamp() + offset_sec, tz=timezone.utc)
     end = datetime.fromtimestamp(time.time() + offset_sec + 60, tz=timezone.utc)
     rates = mt5.copy_rates_range(broker_name(symbol) or symbol, _mt5_tf(tf), start, end)

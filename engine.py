@@ -17,10 +17,28 @@ import macro
 import ml
 import news_ai
 import storage
+import settings
 import technical as ta
 
 log = logging.getLogger(__name__)
 HTF = ("D1", "H4", "H1")
+METHOD = 2
+
+
+def strategy_settings(cfg):
+    """Impostazioni che cambiano la simulazione, escluse le opzioni derivate dal simbolo."""
+    return {"technical": {k: v for k, v in cfg["technical"].items() if k != "utc_day"},
+            "risk": cfg["risk"], "structure_weight": cfg["weights"]["structure"],
+            "strong_htf_conflict": cfg["strong_htf_conflict"],
+            "backtest": {k: v for k, v in cfg["backtest"].items() if k != "fee_bps"}}
+
+
+def passes_validation(s, crit):
+    return (s.get("operazioni", 0) >= crit["min_trades"]
+            and s.get("profit_factor", 0) >= crit["min_profit_factor"]
+            and s.get("max_drawdown_R", math.inf) <= crit["max_drawdown_r"]
+            and s.get("settimane", 0) >= crit["min_weeks"]
+            and s.get("expectancy_p025_R", -math.inf) > 0)
 
 
 # ---------------------------------------------------------------- funzioni pure (testate)
@@ -47,6 +65,9 @@ def plan_levels(direction, bid, ask, atr_v, swing_ref, r):
 
 def validate(direction, entry, sl, tps, min_rr, min_stop, spread):
     """Controlli obbligatori prima dell'invio (Appendice C). Restituisce l'errore o None."""
+    if (direction not in ("BUY", "SELL") or not tps or spread < 0 or not math.isfinite(spread)
+            or not all(math.isfinite(x) and x > 0 for x in (entry, sl, *tps))):
+        return "prezzi o spread non validi"
     if direction == "BUY" and not (sl < entry < min(tps)):
         return "prezzi incoerenti: serve SL < entrata < TP"
     if direction == "SELL" and not (max(tps) < entry < sl):
@@ -62,10 +83,20 @@ def validate(direction, entry, sl, tps, min_rr, min_stop, spread):
 def lot_size(risk_money, sl_dist, tick_size, tick_value, vol_min, vol_step, vol_max):
     """lotti = rischio / perdita per lotto, arrotondato PER DIFETTO al passo del broker.
     Con tick_value/tick_size funziona anche se il conto non e' in dollari. 0 = rischio troppo piccolo."""
+    if not all(math.isfinite(x) and x > 0 for x in (risk_money, sl_dist, tick_size, tick_value, vol_min, vol_step, vol_max)):
+        return 0.0
     loss_per_lot = sl_dist / tick_size * tick_value
     lots = math.floor(risk_money / loss_per_lot / vol_step + 1e-9) * vol_step
     lots = min(lots, vol_max)
     return round(lots, 8) if lots >= vol_min else 0.0
+
+
+def trading_costs(bt, entry, atr, spread, distance, fee_bps):
+    """Commissione A/R in prezzo e costo prudenziale in R, ipotizzando slippage anche in uscita."""
+    fee = bt["commission_price"] + entry * fee_bps / 10000
+    if not all(math.isfinite(v) and v >= 0 for v in (fee, spread, bt["slippage_atr"])):
+        raise ValueError("Costi di esecuzione non validi")
+    return fee, (spread + fee + 2 * atr * bt["slippage_atr"]) / distance
 
 
 def evaluate_path(sig, bars, rr):
@@ -75,6 +106,10 @@ def evaluate_path(sig, bars, rr):
     toccati sia SL sia TP si assume lo SL (prudenza). Restituisce (stato, risultato_in_R, candele_usate)."""
     buy = sig["direction"] == "BUY"
     e, sl, tp1, tp2 = sig["entry"], sig["stop_loss"], sig["tp1"], sig["tp2"]
+    if len(rr) == 1:
+        spread = bars.spread_price.to_numpy() if "spread_price" in bars else 0
+        hi, lo = bars.high.to_numpy(), bars.low.to_numpy()
+        return single_target(buy, sl, tp1, rr[0], hi if buy else hi + spread, lo if buy else lo + spread)
     state = "active"
     for k, b in enumerate(bars.itertuples(), 1):
         spread = getattr(b, "spread_price", 0.0)
@@ -85,8 +120,6 @@ def evaluate_path(sig, bars, rr):
             if hit(sl):
                 return "stopped", -1.0, k
             if reach(tp1):
-                if len(rr) == 1:
-                    return "tp_hit", float(rr[0]), k
                 state = "tp1_hit"
                 if reach(tp2):
                     return "tp2_hit", 0.5 * rr[0] + 0.5 * rr[1], k
@@ -97,6 +130,17 @@ def evaluate_path(sig, bars, rr):
             if reach(tp2):
                 return "tp2_hit", 0.5 * rr[0] + 0.5 * rr[1], k
     return state, (0.5 * rr[0] if state == "tp1_hit" else None), len(bars)
+
+
+def single_target(buy, sl, tp, reward, high, low):
+    """Primo livello toccato sui prezzi d'uscita. A parità di candela prevale lo stop."""
+    stopped = low <= sl if buy else high >= sl
+    reached = high >= tp if buy else low <= tp
+    hit = np.flatnonzero(stopped | reached)
+    if not len(hit):
+        return "active", None, len(high)
+    i = int(hit[0])
+    return ("stopped", -1.0, i + 1) if stopped[i] else ("tp_hit", float(reward), i + 1)
 
 
 def entry_gate(total, trigger, has_trigger, h4, reversal, cfg):
@@ -117,7 +161,7 @@ def build_trade(direction, bid, ask, atr_v, trig_st, r, point, digits):
     buy = direction == "BUY"
     px = ask if buy else bid
     # SL oltre l'ultimo swing dal lato giusto: minimo sotto il prezzo (BUY), massimo sopra (SELL)
-    swings = [p for _, p in (trig_st["swing_lows"] if buy else trig_st["swing_highs"])
+    swings = [p for _, p in (trig_st["swing_lows"] if buy else trig_st["swing_highs"])[-5:]
               if (p < px if buy else p > px)]
     if not swings:
         return None, "nessuno swing per posizionare lo SL"
@@ -150,21 +194,53 @@ def dxy_series(offset):
     return macro.cached("dxy", 900, build)
 
 
-def symbol_cfg(cfg, symbol, folder="parametri"):
+def symbol_cfg(cfg, symbol, folder=None):
     """Parametri tarati sul simbolo dal backtest (parametri/<SIMBOLO>.json), solo se hanno superato
     i criteri fuori campione. Ritorna (cfg da usare, modello ML o None)."""
+    folder = folder or settings.parameters()
     p = ml.load(Path(folder) / f"{symbol.upper()}.json")
-    if not p or p.get("attivo") is not True:  # solo un vero booleano attiva i parametri
-        return cfg, None
-    c = {**cfg, "signal_threshold": p["signal_threshold"], "weights": {**cfg["weights"], "trigger": p["trigger_weight"]}}
+    reason = None
+    if not p:
+        reason = "manca il backtest"
+    elif p.get("metodo") != METHOD and "backtest" in cfg:
+        reason = "backtest da aggiornare dopo la revisione del metodo"
+    elif p.get("avviso_storico"):
+        reason = p["avviso_storico"]
+    elif p.get("fonte_dati", "").startswith("CSV") and p.get("criteri_superati"):
+        reason = "verifica CSV solo diagnostica"
+    elif p.get("attivo") is not True:
+        reason = "criteri fuori campione non superati"
+    elif "backtest" in cfg:
+        results = p.get("fuori_campione_con_ml" if p.get("ml") else "fuori_campione", {})
+        if not passes_validation(results, cfg["backtest"]["success"]):
+            reason = "criteri fuori campione non superati"
+        elif p.get("configurazione") != strategy_settings(cfg) or p.get("simbolo") != symbol.upper():
+            reason = "configurazione diversa dal backtest"
+        elif not p.get("fonte_dati", "").startswith("Twelve Data" if mt.online() else "MetaTrader 5"):
+            reason = "fonte prezzi diversa dal backtest"
+        elif not p.get("ultima_chiusura") or not timedelta(0) <= datetime.now(timezone.utc) - datetime.fromisoformat(
+                p["ultima_chiusura"]) <= timedelta(days=cfg["validation_max_days"]):
+            reason = "backtest scaduto o data non valida"
+    if p and p.get("metodo") == METHOD:
+        cfg = {**cfg, "validation_stats": {k: p.get(k) for k in (
+            "periodo", "fonte_dati", "fuori_campione", "fuori_campione_con_ml")}}
+    if reason:
+        return ({**cfg, "validation_block": reason} if cfg.get("require_validation") else cfg), None
+    c = {**cfg, "validated": p.get("metodo") == METHOD,
+         "signal_threshold": p["signal_threshold"], "weights": {**cfg["weights"], "trigger": p["trigger_weight"]}}
     return c, p.get("ml")
 
 
-def confidence(symbol, score, folder="parametri"):
+def confidence(symbol, score, folder=None):
     """Quante operazioni simili (stesso simbolo, stessa fascia di punteggio) hanno chiuso in guadagno nello
     storico: {"pct", "n", "pari"}, o None se il simbolo non e' mai stato provato (backtest.confidence)."""
-    p = ml.load(Path(folder) / f"{symbol.upper()[:6]}.json") or {}
-    bands = [b for b in p.get("fiducia", []) if b["da"] <= abs(score)]
+    folder = folder or settings.parameters()
+    p = ml.load(Path(folder) / f"{symbol.upper()}.json")
+    if not p:
+        p = ml.load(Path(folder) / f"{symbol.upper()[:6]}.json") or {}
+    if "fuori_campione" in p and p.get("metodo") != METHOD:
+        return None
+    bands = [b for b in p.get("fiducia", []) if b["da"] <= abs(score) < b.get("fino_a", 101)]
     return {"pct": bands[-1]["vinte"], "n": bands[-1]["n"], "pari": bands[-1]["pari"]} if bands else None
 
 
@@ -175,13 +251,30 @@ def technical_total(structure, trigger, cfg):
 
 
 def analyze(symbol, cfg, db, now=None):
-    now = now or datetime.now(timezone.utc)
     cfg, model = symbol_cfg(cfg, symbol)
     tcfg, r = cfg["technical"], cfg["risk"]
     info = mt.symbol_info(symbol)
     off = mt.server_offset(cfg["broker_utc_offset_hours"], symbol)
     frames = {tf: mt.candles(symbol, tf, tcfg["bars"], off) for tf in (*HTF, tcfg["trigger_tf"])}
     tick = mt.tick(symbol)
+    now = now or datetime.now(timezone.utc)
+    for tf, frame in frames.items():
+        if (len(frame) < max(tcfg["ema"]) or not frame.time.is_monotonic_increasing
+                or frame.time.duplicated().any() or not ta.valid_prices(frame)):
+            raise ValueError(f"{symbol} {tf}: storico insufficiente o candele non valide")
+    if not (math.isfinite(tick.ask) and 0 < tick.bid <= tick.ask):
+        raise ValueError(f"{symbol}: quotazione non valida")
+    trigger_tf = tcfg["trigger_tf"]
+    closed_at = frames[trigger_tf].time.iloc[-1] + timedelta(minutes=mt.TF[trigger_tf])
+    stale = now - closed_at >= timedelta(minutes=mt.TF[trigger_tf]) or closed_at > now
+    if hasattr(tick, "time"):
+        age = now.timestamp() - (tick.time - off)
+        stale |= age < -60 or age > (900 if mt.online() else 120)
+    if macro.is_bitcoin(symbol):
+        for tf in HTF:
+            step = timedelta(minutes=mt.TF[tf])
+            if not step <= now - frames[tf].time.iloc[-1] < 2 * step:
+                stale = True
     rep = {"symbol": symbol, "time": now, "bid": tick.bid, "ask": tick.ask, "reasons": {}, "signal": None, "soglia": cfg["signal_threshold"], "digits": info.digits,
            "soglia_debole": cfg["weak_signals"]["min_score"]}
 
@@ -194,7 +287,7 @@ def analyze(symbol, cfg, db, now=None):
     w = tcfg["structure_tf_weights"]
     structure = sum(w[tf] * tf_scores[tf] for tf in HTF) / sum(w.values())
 
-    levels = ta.key_levels(frames["H1"])
+    levels = ta.key_levels(frames["H1"], utc_day=macro.is_bitcoin(symbol))
     trig_df = frames[tcfg["trigger_tf"]]
     trigger, trig_why, reversal, trig_st = ta.trigger_score(trig_df, levels, tcfg)
     rep["reasons"]["trigger"] = trig_why or ["nessun trigger recente"]
@@ -217,6 +310,9 @@ def analyze(symbol, cfg, db, now=None):
                tf_scores={k: round(v) for k, v in tf_scores.items()}, total=round(total, 1), levels=levels,
                atr=atr_v, events=macro.upcoming_events(symbol, now))
     rep["bias"] = "rialzista" if total > 10 else "ribassista" if total < -10 else "neutro"
+    rep.update(validation_block=cfg.get("validation_block"), validation_stats=cfg.get("validation_stats"),
+               last_close=closed_at, stale=bool(stale),
+               online=mt.online())
 
     spread = tick.ask - tick.bid
     digits = info.digits
@@ -228,6 +324,14 @@ def analyze(symbol, cfg, db, now=None):
         Il segnale debole (table=deboli) cambia solo la soglia e il rischio; conta anche i segnali veri per
         i limiti di perdita e per non ripetersi, mentre un segnale debole non ne blocca mai uno vero."""
         weak = table == "deboli"
+        if not macro.is_bitcoin(symbol) and now.weekday() == 5:
+            return None, "sabato UTC, mercato non verificato per questo strumento"
+        if stale:
+            return None, "quotazione o candela non aggiornata"
+        if not math.isfinite(atr_v) or atr_v <= 0:
+            return None, "volatilita' non misurabile"
+        if table != "ombra" and cfg.get("validation_block"):
+            return None, "solo analisi, " + cfg["validation_block"]
         tables = ("signals", "deboli") if weak else (table,)
         gate = {**cfg, "signal_threshold": cfg["weak_signals"]["min_score"]} if weak else cfg
         lost = lambda since: sum(storage.realized_r_since(db, since.isoformat(), t) for t in tables)
@@ -235,7 +339,13 @@ def analyze(symbol, cfg, db, now=None):
         if not direction:
             return None, why_not
         dsign = 1 if direction == "BUY" else -1
-        conf = confidence(symbol, score)
+        tech = technical_total(structure, trigger, cfg)
+        conf = confidence(symbol, tech)
+        if table != "ombra" and cfg.get("validated") and cfg.get("require_validation"):
+            if weak or tech * dsign < cfg["signal_threshold"]:
+                return None, "configurazione tecnica fuori dal campione validato"
+            if not model and not conf:
+                return None, "campione insufficiente per questa fascia di punteggio"
         # con il filtro ML attivo decide lui, piu' sotto, ma solo sui segnali pieni: sui deboli non e' mai stato provato.
         # i segnali ombra non partono, ma si contano lo stesso
         if table != "ombra" and (weak or not model) and conf and conf["pct"] < conf["pari"]:
@@ -263,7 +373,7 @@ def analyze(symbol, cfg, db, now=None):
         is_open = lambda s: s["status"] in ("active", "tp1_hit")
         if any(s["direction"] == direction and (is_open(s) or s["created_utc"] >= gap) for s in prev):
             return None, "segnale gia' aperto o troppo vicino nella stessa direzione"
-        if weak and any(map(is_open, prev)):
+        if any(map(is_open, prev)):
             return None, "segnale aperto in direzione opposta"
 
         # entrata, SL, TP
@@ -274,17 +384,24 @@ def analyze(symbol, cfg, db, now=None):
         err = validate(direction, entry, sl, tps, r["min_rr"], info.trade_stops_level * info.point, spread)
         if err:
             return None, err
+        bps = cfg["backtest"]["bitcoin_fee_bps"] if macro.is_bitcoin(symbol) else 0
+        costs, cost_r = trading_costs(cfg["backtest"], entry, atr_v, spread, abs(entry - sl), bps)
+        if cost_r > r["max_cost_r"]:
+            return None, f"costi stimati {cost_r:.2f} R oltre il limite di {r['max_cost_r']} R"
         prob = None
-        if model:  # stesse caratteristiche usate in allenamento (backtest.simulate)
-            hour = now.hour  # ora di chiusura dell'ultima M15, come nel backtest
+        if model and not weak:  # stesse caratteristiche usate in allenamento (backtest.simulate)
+            hour = closed_at.hour
             prob = ml.predict(model, ml.features(technical_total(structure, trigger, cfg), structure, trigger,
                                                  tf_scores["H4"], reversal, atr_v, entry, abs(entry - sl), hour, dsign))
             if prob < cfg["backtest"]["ml"]["min_prob"]:
                 return None, f"filtro ML: probabilita' stimata di guadagno {prob:.0%}"
         eq = mt.equity()
         risk_pct = cfg["weak_signals"]["risk_pct"] if weak else r["risk_pct"]
-        lots = lot_size(eq * risk_pct / 100, abs(entry - sl), info.trade_tick_size, info.trade_tick_value,
-                        info.volume_min, info.volume_step, info.volume_max) if eq else None
+        tick_loss = getattr(info, "trade_tick_value_loss", None) or info.trade_tick_value
+        lots = lot_size(eq * risk_pct / 100, abs(entry - sl) + costs, info.trade_tick_size, tick_loss,
+                        info.volume_min, info.volume_step, info.volume_max) if eq is not None else None
+        if lots == 0 and table != "ombra":
+            return None, "lotto minimo oltre il rischio consentito o dati del contratto non validi"
         drift = r["max_entry_drift_r"] * abs(entry - sl)
         why = [*rep["reasons"]["trigger"], *rep["reasons"]["H4"][:1]]
         why += [x for k in ("macro", "dollar_yields", "cot") for x in rep["reasons"][k][:1]
@@ -295,7 +412,8 @@ def analyze(symbol, cfg, db, now=None):
             "order_type": "market", "entry": entry, "stop_loss": sl, "take_profits": tps,
             "risk_reward": r["tp_rr"], "score": round(score, 1),
             "entry_range": [round(entry - drift, digits), round(entry + drift, digits)],
-            "account": mt.account(), "risk_pct": risk_pct,
+            "account": mt.account(), "risk_pct": risk_pct, "online": mt.online(),
+            "cost_r": round(cost_r, 3), "fee_r": costs / abs(entry - sl),
             "confidence": conf,
             "ml_probability": None if prob is None else round(prob, 3),
             "valid_until_utc": (now + timedelta(hours=r["signal_valid_hours"])).isoformat(timespec="seconds"),
@@ -309,11 +427,11 @@ def analyze(symbol, cfg, db, now=None):
     rep["signal"], rep["no_signal"] = plan(total, "signals")
     low = cfg["weak_signals"]["min_score"]  # null in config.yaml = nessun segnale debole
     rep["weak"] = None
-    if low is not None and low <= abs(total) < cfg["signal_threshold"]:
+    if not cfg.get("validation_block") and low is not None and low <= abs(total) < cfg["signal_threshold"]:
         rep["weak"], why_not = plan(total, "deboli")
         if why_not:
             rep["no_signal"] += f"; nemmeno un segnale debole: {why_not}"
-    rep["shadow"], _ = plan(technical_total(structure, trigger, cfg), "ombra")
+    rep["shadow"], rep["no_shadow"] = plan(technical_total(structure, trigger, cfg), "ombra")
     return rep
 
 
@@ -368,6 +486,7 @@ def open_state(db):
                 price = t.bid if buy else t.ask  # il prezzo a cui si chiuderebbe
                 move = (price - s["entry"]) / risk * (1 if buy else -1)
                 now_r = move if s["status"] == "active" else 0.5 * d["risk_reward"][0] + 0.5 * move
+                now_r -= d.get("fee_r", 0)
             except Exception as e:
                 log.info("Prezzo di %s non disponibile: %s", s["symbol"], e)
                 price = now_r = None
@@ -391,13 +510,16 @@ def track(db, cfg, notify):
             if "spread" in bars:
                 bars["spread_price"] = bars.spread * point
             # i TP del segnale, non quelli di config.yaml: possono essere cambiati dopo l'invio
-            status, res, _ = evaluate_path(dict(s), bars, json.loads(s["data"])["risk_reward"])
+            data = json.loads(s["data"])
+            status, res, _ = evaluate_path(dict(s), bars, data["risk_reward"])
             if status == s["status"]:
                 # uno solo per giro: entrambi riscrivono il contenuto del segnale
                 if table != "ombra" and status == "active" and not check_entry(db, s, table, bars, notify):
                     check_invalidation(db, s, table, off, notify)
                 continue
             final = status in ("stopped", "tp_hit", "tp2_hit")
+            if final:
+                res -= data.get("fee_r", 0)
             storage.set_status(db, s["id"], status, result_r=res if final else None, final=final, table=table)
             if table != "ombra":
                 label = {"tp_hit": "take profit raggiunto, posizione chiusa", "tp2_hit": "TP2 raggiunto",

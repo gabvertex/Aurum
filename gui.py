@@ -28,6 +28,7 @@ from dotenv import load_dotenv
 import aggiorna
 import backtest
 import data_mt5 as mt
+import engine
 import main
 import notifiche
 import settings
@@ -64,7 +65,7 @@ def update_check(cfg):
     con auto_update.enabled; al massimo un controllo ogni auto_update.check_hours ore. Il primo
     controllo lo ha gia' fatto aggiorna.py prima di aprire Aurum."""
     au = cfg.get("auto_update") or {}
-    if not os.getenv("AURUM_AVVIO") or not au.get("enabled", True):
+    if settings.DESKTOP or not os.getenv("AURUM_AVVIO") or not au.get("enabled", True):
         return lambda: False
     every = float(au.get("check_hours", 1)) * 3600
     last = [time.monotonic()]
@@ -108,7 +109,7 @@ def worker(cfg, srv=None):
             log.exception("Ciclo di analisi interrotto")
             STATE["mt5"] = {"ok": False, "msg": str(e)}
             WAKE.wait(30)
-            load_dotenv(HERE / ".env", override=True)  # chiavi corrette nel frattempo, senza riavviare
+            load_dotenv(Path(".env") if settings.DESKTOP else HERE / ".env", override=True)
             WAKE.clear()
 
 
@@ -205,6 +206,32 @@ def fmt_r(v):
     return f"{v:+.2f}".replace(".", ",") + " R"
 
 
+def research_table():
+    """Esiti diagnostici prodotti localmente e separati dal registro dei segnali."""
+    path = HERE / "dati" / "ricerca" / "confronto.csv"
+    if not path.exists():
+        path = HERE / "risultati" / "confronto.csv"
+    if not path.exists():
+        return ""
+    rows = []
+    try:
+        with path.open(encoding="utf-8", newline="") as f:
+            for record in csv.DictReader(f):
+                values = [record["simbolo"], record["scala"], record["regola"].replace("_", " ")]
+                cells = "".join(f"<td>{html.escape(v)}</td>" for v in values)
+                for key in ("test_totale_R", "replica_totale_R", "replica_stress_R"):
+                    cells += f'<td class=n>{fmt_r(float(record[key])) if record[key] else "–"}</td>'
+                verdict = "da replicare" if record["idonea"] == "True" else "esclusa"
+                rows.append(f"<tr>{cells}<td>{verdict}</td></tr>")
+    except (OSError, KeyError, ValueError, csv.Error):
+        return "<p>Risultati della ricerca non disponibili.</p>"
+    return f"""<h2>Strategie sperimentali · simulazioni separate dai segnali</h2>
+    <table><tr><th>Mercato</th><th>Scala</th><th>Regola</th><th>Test</th><th>Replica</th>
+    <th>Replica a costi doppi</th><th>Esito</th></tr>{''.join(rows)}</table>
+    <p>Il test va da gennaio 2021 a novembre 2023. La replica copre il periodo da gennaio 2024
+    al 29 novembre 2026. La ricerca non attiva alcun segnale.</p>"""
+
+
 def report(month):
     """Report mensile in HTML, pronto da stampare o salvare in PDF dal browser."""
     start = pd.Timestamp(f"{month}-01", tz="UTC")
@@ -224,12 +251,22 @@ def report(month):
                    f"<td>{'Compra' if t['direction'] == 'BUY' else 'Vendi'}</td>"
                    f"<td>{html.escape(stato(t))}</td><td class=n>{fmt_r(t['result_r'] or 0)}</td></tr>" for t in tr)
     bt = []
+    base = settings.load(HERE / "config.yaml")
     for p in sorted((HERE / "parametri").glob("*.json")):
         d = json.loads(p.read_text(encoding="utf-8"))
-        o = d["fuori_campione"]
-        bt.append(f"<tr><td>{d['simbolo']}</td><td>{d['periodo']}</td><td class=n>{o['operazioni']}</td>"
-                  f"<td class=n>{str(o.get('profit_factor', '-')).replace('.', ',')}</td>"
-                  f"<td class=n>{fmt_r(o.get('totale_R', 0))}</td><td>{'attivi' if d['attivo'] else 'non attivi'}</td></tr>")
+        cfg, _ = engine.symbol_cfg(base, p.stem, p.parent)
+        reason = cfg.get("validation_block")
+        for key, label in (("fuori_campione", "Tecnica"), ("fuori_campione_con_ml", "Con ML")):
+            o = d.get(key)
+            if not o:
+                continue
+            active = not reason and cfg.get("validated") and bool(d.get("ml")) == (key == "fuori_campione_con_ml")
+            state = reason or ("attivi" if active else "non attivi")
+            lower = o.get("expectancy_p025_R")
+            bt.append(f"<tr><td>{html.escape(d['simbolo'])} · {label}</td><td>{html.escape(d['periodo'])}</td>"
+                      f"<td class=n>{o['operazioni']}</td><td class=n>{str(o.get('profit_factor', '-')).replace('.', ',')}</td>"
+                      f"<td class=n>{fmt_r(o.get('totale_R', 0))}</td><td class=n>{fmt_r(lower) if lower is not None else '–'}</td>"
+                      f"<td>{html.escape(state)}</td></tr>")
     name = start.strftime("%m/%Y")
     kpi = (f"<p class=lead>{len(tr)} operazioni chiuse, risultato {fmt_r(s.get('totale_R', 0))}, "
            f"win rate {str(s.get('win_rate_%', 0)).replace('.', ',')}%, drawdown massimo "
@@ -242,13 +279,16 @@ h1{{font-weight:300;font-size:2.4rem;margin:0}}h2{{font-weight:600;font-size:1.0
 td,th{{text-align:left;padding:.35rem .5rem;border-bottom:1px solid #d5d2c8}}th{{font-weight:600}}.n{{text-align:right}}
 .note{{color:#5b6670;font-size:.9rem;margin-top:2.5rem}}button{{font:inherit;padding:.5rem 1rem;margin-top:1rem}}
 @media print{{button{{display:none}}body{{margin:0}}}}</style>
-<h1>Report di {name}</h1><p class=n style="text-align:left;margin:.2rem 0 1rem">Aurum, analisi oro e Forex</p>{kpi}
+<h1>Report di {name}</h1><p class=n style="text-align:left;margin:.2rem 0 1rem">Aurum · Metalli, Forex e Bitcoin</p>{kpi}
 <button onclick="print()">Stampa o salva in PDF</button>
 <h2>Operazioni chiuse</h2><table><tr><th>Chiusa il</th><th>Simbolo</th><th>Direzione</th><th>Esito</th><th class=n>Risultato</th></tr>
 {rows or '<tr><td colspan=5>Nessuna</td></tr>'}</table>
 <h2>Punteggio completo contro sola parte tecnica</h2>{tabella_confronto(confronto(tr, sh, weak))}
 <h2>Verifica sullo storico (walk-forward fuori campione)</h2><table><tr><th>Simbolo</th><th>Periodo</th>
-<th class=n>Operazioni</th><th class=n>Profit factor</th><th class=n>Risultato</th><th>Parametri tarati</th></tr>{''.join(bt)}</table>
+<th class=n>Operazioni</th><th class=n>Profit factor</th><th class=n>Risultato</th><th>P2,5 R/op.</th><th>Parametri tarati</th></tr>{''.join(bt)}</table>
+<p class=note>P2,5 indica il percentile 2,5 del risultato medio per operazione ricampionando intere settimane.
+Un valore negativo indica che la stima del vantaggio resta incerta o negativa.</p>
+{research_table()}
 <p class=note>1 R = la perdita se il prezzo colpisce lo stop loss. Risultati passati e backtest non garantiscono
 risultati futuri. Aurum produce segnali da valutare: non apre ordini e non e' consulenza finanziaria.</p></html>"""
 
@@ -271,6 +311,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", f"{ctype}; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Cache-Control", "no-store")
         if filename:
             self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.end_headers()

@@ -12,19 +12,26 @@ from types import SimpleNamespace
 
 import pandas as pd
 import requests
+from macro import is_bitcoin
+from storico import session
 
 log = logging.getLogger(__name__)
 # passo di prezzo, decimali e spread tipico in prezzo di un conto standard (MT5 li darebbe dal broker)
 # shortcut: spread fisso, la fonte non lo fornisce; con MT5 si usa quello reale candela per candela
-SPECS = {"XAU": (0.01, 2, 0.30), "XAG": (0.001, 3, 0.03), "JPY": (0.001, 3, 0.012)}
+SPECS = {"XAU": (0.01, 2, 0.30), "XAG": (0.001, 3, 0.03), "JPY": (0.001, 3, 0.012),
+         "BTC": (0.01, 2, 20.0)}  # ipotesi di simulazione in USD, non una quotazione bid/ask
 
 
 def specs(symbol):
     s = symbol.upper()
+    if is_bitcoin(s):
+        return SPECS["BTC"]
     return SPECS.get(s[:3]) or SPECS.get(s[3:6]) or (0.00001, 5, 0.00012)
 
 
 def td_symbol(symbol):
+    if is_bitcoin(symbol):
+        return "BTC/USD"
     s = symbol.upper().replace("GOLD", "XAUUSD")
     return f"{s[:3]}/{s[3:6]}"
 
@@ -43,19 +50,21 @@ def fetch(symbol, years, key=None, folder="dati", log=print):
             return df
     if not key:
         raise SystemExit("Manca TWELVEDATA_API_KEY nel file .env (chiave gratuita: https://twelvedata.com/pricing)")
-    parts, end = [], None
+    parts, end, retries = [], None, 0
     while True:
         params = dict(symbol=td_symbol(symbol), interval="15min", outputsize=5000, timezone="UTC",
                       order="desc", **({"end_date": end} if end else {}))
         r = requests.get("https://api.twelvedata.com/time_series", params=params, headers=_auth(key), timeout=60)
         js = r.json()  # gli errori (chiave, quota) sono nel JSON anche con HTTP 401 e 429
         if js.get("status") != "ok":
-            if js.get("code") == 429:  # limite al minuto del piano gratuito: si aspetta e si riprova
+            if js.get("code") == 429 and retries < 2 and "for the day" not in js.get("message", ""):
+                retries += 1
                 time.sleep(60)
                 continue
             if parts and "No data" in js.get("message", ""):
                 break
             raise SystemExit(f"Twelve Data: {js.get('message')}")
+        retries = 0
         d = pd.DataFrame(js["values"])
         d["time"] = pd.to_datetime(d.datetime, utc=True)
         parts.append(d)
@@ -82,7 +91,7 @@ def fetch(symbol, years, key=None, folder="dati", log=print):
 # richieste al giorno per simbolo) e prezzo attuale e segnali aperti usano le M15 gia' scaricate.
 TD_TF = {"M15": ("15min", pd.Timedelta(minutes=15)), "H1": ("1h", pd.Timedelta(hours=1)),
          "H4": ("4h", pd.Timedelta(hours=4)), "D1": ("1day", pd.Timedelta(days=1))}
-CONTRACT = {"XAU": 100, "XAG": 5000}  # unita' per lotto; Forex 100.000
+CONTRACT = {"XAU": 100, "XAG": 5000, "BTC": 1}  # unita' per lotto; Forex 100.000
 _live = {}       # (simbolo, timeframe) -> candele chiuse
 _fetched = {}    # (simbolo, timeframe) -> ora dell'ultimo download
 _requests = []   # orari delle ultime richieste, per restare sotto le 8 al minuto
@@ -154,7 +163,8 @@ def live_candles(symbol, tf, bars):
         if symbol in _missing:
             raise NotInPlan(_missing[symbol])
         try:
-            js = _get({"symbol": td_symbol(symbol), "interval": interval, "outputsize": min(bars + 1, 5000)})
+            extra = bars if tf == "M15" and not is_bitcoin(symbol) else 0
+            js = _get({"symbol": td_symbol(symbol), "interval": interval, "outputsize": min(bars + extra + 1, 5000)})
         except NotInPlan as e:
             _missing[symbol] = str(e)
             log.warning("%s", e)  # una volta per avvio: diventa un avviso nella pagina
@@ -166,6 +176,10 @@ def live_candles(symbol, tf, bars):
             d[c] = d[c].astype(float).round(digits)  # Twelve Data da' piu' decimali del broker
         d["tick_volume"], d["spread"] = 0, round(spread_price / point)
         df = d[d.time + step <= now][["time", "open", "high", "low", "close", "tick_volume", "spread"]]
+        if tf == "M15":
+            df = df[session(df.time, symbol)]
+        if df.empty:
+            raise RuntimeError(f"{symbol} {tf} senza barre chiuse nella sessione di riferimento")
         _live[key], _fetched[key] = df.reset_index(drop=True), now
     return _live[key].iloc[-bars:].reset_index(drop=True)
 
@@ -181,11 +195,11 @@ def live_tick(symbol):
     last = live_candles(symbol, "M15", 400).iloc[-1]
     _, digits, spread_price = specs(symbol)
     return SimpleNamespace(bid=float(last.close), ask=round(float(last.close) + spread_price, digits),
-                           time=last.time.timestamp())
+                           time=(last.time + TD_TF["M15"][1]).timestamp())
 
 
 def live_symbol_info(symbol):
-    s = symbol.upper()
+    s = "BTCUSD" if is_bitcoin(symbol) else symbol.upper()
     point, digits, _ = specs(s)
     size = CONTRACT.get(s[:3], 100_000)
     if s[3:6] == "USD" or s[:3] in CONTRACT:  # quotato in dollari: un tick vale sempre uguale

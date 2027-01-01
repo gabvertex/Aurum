@@ -1,0 +1,81 @@
+name: Aurum Desktop
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15, macos-15-intel, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Dipendenze desktop
+        run: python -m pip install -r requirements-desktop.txt
+      - name: Test
+        if: runner.os == 'Linux'
+        run: python -m pytest -q
+      - name: Inno Setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (!(Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) {
+            choco install innosetup -y --no-progress
+          }
+      - name: Compila e verifica
+        run: python build_desktop.py
+      - name: Prova il pacchetto Ubuntu
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ./dist/Aurum-Linux-amd64.deb
+          /usr/bin/aurum --self-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aurum-${{ matrix.os }}
+          path: dist/Aurum-*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: aurum-*
+          merge-multiple: true
+          path: dist
+      - name: Pubblica la versione verificata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tag="v$(tr -d '\r\n' < VERSION)"
+          if [[ "$GITHUB_REF" != "refs/heads/main" && "$GITHUB_REF" != "refs/tags/$tag" ]]; then exit 1; fi
+          cd dist
+          sha256sum Aurum-Windows-x64.exe Aurum-macOS-arm64.zip Aurum-macOS-x86_64.zip Aurum-Linux-amd64.deb > SHA256SUMS.txt
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Aurum Desktop $tag" \
+            --notes-file ../installa/RELEASE.md Aurum-* SHA256SUMS.txt

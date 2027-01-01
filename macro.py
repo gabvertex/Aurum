@@ -29,9 +29,16 @@ def cached(key, seconds, fn):
     return value
 
 
+def is_bitcoin(symbol):
+    s = symbol.upper().replace("/", "").replace("-", "")
+    return s.startswith(("BTCUSD", "XBTUSD")) and not s.startswith(("BTCUSDT", "BTCUSDC", "XBTUSDT", "XBTUSDC"))
+
+
 def usd_sign(symbol):
     """+1 se il simbolo sale quando il dollaro scende (XAUUSD, EURUSD), -1 se USD e' la base (USDJPY)."""
     s = symbol.upper()
+    if is_bitcoin(s):
+        return 0  # nessuna correlazione fissa con il dollaro o con le notizie sui metalli
     if s.startswith("USD"):
         return -1
     if "USD" in s[3:] or s.startswith(("XAU", "GOLD", "XAG", "SILVER")):
@@ -49,7 +56,7 @@ def is_silver(symbol):
 
 def currencies(symbol):
     s = symbol.upper()
-    if is_gold(s) or is_silver(s):
+    if is_gold(s) or is_silver(s) or is_bitcoin(s):
         return {"USD"}
     return {s[:3], s[3:6]}
 

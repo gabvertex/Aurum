@@ -1,0 +1,20 @@
+{
+  "impronta": "0983d465474fd7c2efea2b7675b651e9cc2696b5aa375a6a2e407d5fd740ada1",
+  "scelte": {
+    "XAUUSD": {
+      "regola": "canale_10_3g",
+      "candidati": 56,
+      "ammesso": false
+    },
+    "EURUSD": {
+      "regola": "inversione_10_3g",
+      "candidati": 56,
+      "ammesso": false
+    },
+    "BTCUSD": {
+      "regola": "consenso_90_10g",
+      "candidati": 56,
+      "ammesso": true
+    }
+  }
+}

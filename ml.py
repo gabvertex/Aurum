@@ -42,7 +42,10 @@ def fit(rows, wins, l2=1.0, iters=2000, lr=0.1):
 
 def predict(model, row):
     z = sum(wi * (row[f] - m) / s for f, wi, m, s in zip(model["features"], model["w"], model["mean"], model["std"]))
-    return 1 / (1 + math.exp(-(z + model["b"])))
+    z += model["b"]
+    if not math.isfinite(z):
+        raise ValueError("Stima ML non finita")
+    return 1 / (1 + math.exp(-z)) if z >= 0 else math.exp(z) / (1 + math.exp(z))
 
 
 def save(path, obj):

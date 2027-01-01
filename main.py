@@ -86,6 +86,8 @@ def retry_ai_notes(db, cfg, reps):
 
 def run_once(cfg, db, send=True, echo=True):
     """echo=False: niente report a video (l'interfaccia li mostra nella pagina)."""
+    if send:
+        engine.track(db, cfg, announce)  # limiti di rischio aggiornati prima di valutare nuove entrate
     news_ai.update(db, cfg["news"], cfg["ai"])
     reps = []
     for sym in cfg["symbols"]:
@@ -114,10 +116,8 @@ def run_once(cfg, db, send=True, echo=True):
     shadows = sorted((r["shadow"] for r in reps if r.get("shadow")), key=lambda s: abs(s["score"]), reverse=True)
     if shadows and send:  # come per i segnali veri, si tiene solo il migliore; non viene inviato a nessuno
         storage.save_signal(db, shadows[0], "ombra")
-    if send:
-        engine.track(db, cfg, announce)
-        if not cands:  # nel ciclo di un segnale nuovo l'AI e' gia' stata chiamata
-            retry_ai_notes(db, cfg, reps)
+    if send and not cands:
+        retry_ai_notes(db, cfg, reps)
     return reps
 
 

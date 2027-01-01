@@ -13,6 +13,13 @@ TOKYO = ZoneInfo("Asia/Tokyo")
 
 
 # ---------------------------------------------------------------- indicatori
+def valid_prices(df):
+    prices = df[["open", "high", "low", "close"]].to_numpy()
+    return (np.isfinite(prices).all() and (prices > 0).all()
+            and (df.high >= np.maximum(df.open, df.close)).all()
+            and (df.low <= np.minimum(df.open, df.close)).all())
+
+
 def ema(s, n):
     return s.ewm(span=n, adjust=False).mean()
 
@@ -21,7 +28,8 @@ def rsi(close, n=14):
     d = close.diff()
     up = d.clip(lower=0).ewm(alpha=1 / n, adjust=False).mean()
     down = (-d.clip(upper=0)).ewm(alpha=1 / n, adjust=False).mean()
-    return 100 - 100 / (1 + up / down.replace(0, np.nan))
+    movement = up + down
+    return (100 * up / movement).mask(movement == 0, 50.0)
 
 
 def macd(close, fast=12, slow=26, sig=9):
@@ -64,13 +72,16 @@ def swings(df, n=2):
     """Swing high/low: estremo piu' alto/basso delle n candele prima e dopo.
     Restituisce liste di (indice, prezzo); uno swing all'indice i e' noto solo dalla candela i+n."""
     h, l = df.high.to_numpy(), df.low.to_numpy()
-    sh, sl = [], []
-    for i in range(n, len(df) - n):
-        if h[i] > h[i - n:i].max() and h[i] > h[i + 1:i + n + 1].max():
-            sh.append((i, h[i]))
-        if l[i] < l[i - n:i].min() and l[i] < l[i + 1:i + n + 1].min():
-            sl.append((i, l[i]))
-    return sh, sl
+    if len(h) <= 2 * n:
+        return [], []
+    peaks = np.ones(len(h) - 2 * n, dtype=bool)
+    valleys = peaks.copy()
+    for k in range(2 * n + 1):
+        if k != n:
+            peaks &= h[n:-n] > h[k:k + len(peaks)]
+            valleys &= l[n:-n] < l[k:k + len(valleys)]
+    return ([(int(i), h[i]) for i in np.flatnonzero(peaks) + n],
+            [(int(i), l[i]) for i in np.flatnonzero(valleys) + n])
 
 
 def structure(df, n=2):
@@ -126,17 +137,21 @@ def sweeps(df, levels, k=3, lookback=6):
     out = []
     h, l, c = df.high.to_numpy(), df.low.to_numpy(), df.close.to_numpy()
     for j in range(max(1, len(df) - lookback), len(df)):
-        for name, price, side in levels:  # side: "high" o "low"
-            if side == "high" and c[j - 1] < price < h[j] and (c[j:j + k] < price).any():
-                out.append((j, -1, name, price))
-            if side == "low" and c[j - 1] > price > l[j] and (c[j:j + k] > price).any():
-                out.append((j, 1, name, price))
-    return out
+        for name, price, side, *known in levels:
+            if known and j <= known[0]:  # lo swing doveva essere confermato prima della rottura
+                continue
+            high = side == "high"
+            if (c[j - 1] < price < h[j] if high else c[j - 1] > price > l[j]):
+                for t in range(j, min(j + k, len(c))):
+                    if (c[t] < price if high else c[t] > price):
+                        out.append((t, -1 if high else 1, name, price))
+                        break
+    return sorted(out, key=lambda event: event[0])  # conta la chiusura di rientro
 
 
-def key_levels(h1):
+def key_levels(h1, utc_day=False):
     """Previous Day/Week High/Low, apertura giornaliera e settimanale, Asian High/Low, pivot."""
-    d = h1.assign(day=trading_day(h1.time))
+    d = h1.assign(day=h1.time.dt.date if utc_day else trading_day(h1.time))
     days = d.groupby("day").agg(high=("high", "max"), low=("low", "min"), open=("open", "first"), close=("close", "last"))
     lv = {}
     if len(days) >= 2:
@@ -167,7 +182,7 @@ def tf_score(df, cfg):
     hist = macd(c, *cfg["macd"])[2].iloc[-1]
     r = rsi(c, cfg["rsi"]).iloc[-1]
     score = (40 * st["trend"] + 20 * align + 15 * np.sign(hist)
-             + 15 * np.clip((r - 50) / 20, -1, 1) + 10 * (1 if c.iloc[-1] > e_slow else -1))
+             + 15 * np.clip((r - 50) / 20, -1, 1) + 10 * np.sign(c.iloc[-1] - e_slow))
     trend_txt = {1: "rialzista", -1: "ribassista", 0: "laterale"}[st["trend"]]
     reasons = [f"struttura {trend_txt} ({'/'.join(st['labels']) or 'n.d.'})", f"RSI {r:.0f}"]
     return float(np.clip(score, -100, 100)), reasons, st
@@ -180,8 +195,8 @@ def trigger_score(df, levels, cfg):
     recent_from = len(df) - look
     lv = [(n, p, "high") for n, p in levels.items() if n in ("PDH", "PWH", "asian_high")]
     lv += [(n, p, "low") for n, p in levels.items() if n in ("PDL", "PWL", "asian_low")]
-    lv += [("swing high", p, "high") for _, p in st["swing_highs"][-3:]]
-    lv += [("swing low", p, "low") for _, p in st["swing_lows"][-3:]]
+    lv += [("swing high", p, "high", i + cfg["swing_n"]) for i, p in st["swing_highs"][-3:]]
+    lv += [("swing low", p, "low", i + cfg["swing_n"]) for i, p in st["swing_lows"][-3:]]
     sw = sweeps(df, lv, cfg["sweep_k"], look)
     fvg = fair_value_gaps(df, look * 3)
     score, reasons, reversal = 0.0, [], 0

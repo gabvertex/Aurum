@@ -1,0 +1,136 @@
+{
+  "simbolo": "BTCUSD",
+  "creato_utc": "2026-12-26T20:50:27+00:00",
+  "metodo": 2,
+  "ultima_chiusura": "2026-12-26T20:30:00+00:00",
+  "spread_fisso": 20.0,
+  "configurazione": {
+    "technical": {
+      "swing_n": 2,
+      "rsi": 14,
+      "macd": [
+        12,
+        26,
+        9
+      ],
+      "ema": [
+        20,
+        50,
+        100,
+        200
+      ],
+      "atr": 14,
+      "bollinger": [
+        20,
+        2
+      ],
+      "sweep_k": 3,
+      "trigger_lookback": 6,
+      "bars": 400,
+      "structure_tf_weights": {
+        "D1": 1.0,
+        "H4": 2.0,
+        "H1": 1.0
+      },
+      "trigger_tf": "M15"
+    },
+    "risk": {
+      "min_rr": 2.0,
+      "tp_rr": [
+        2.0
+      ],
+      "max_entry_drift_r": 0.25,
+      "sl_atr_min": 1.0,
+      "sl_atr_max": 4.0,
+      "sl_buffer_atr": 0.2,
+      "max_spread_atr": 0.25,
+      "max_cost_r": 0.2,
+      "risk_pct": 1.0,
+      "signal_valid_hours": 4,
+      "max_daily_loss_r": 3.0,
+      "max_weekly_loss_r": 6.0,
+      "max_signals_per_day": null,
+      "min_minutes_between_same_direction": 120
+    },
+    "structure_weight": 2.0,
+    "strong_htf_conflict": 50,
+    "backtest": {
+      "bitcoin_fee_bps": 10.0,
+      "slippage_atr": 0.05,
+      "commission_price": 0.0,
+      "max_hold_bars": 96,
+      "ml": {
+        "enabled": true,
+        "min_trades": 60,
+        "min_prob": 0.5
+      },
+      "train_months": 6,
+      "test_months": 2,
+      "min_train_trades": 10,
+      "grid": {
+        "signal_threshold": [
+          25,
+          35,
+          45,
+          55
+        ],
+        "trigger_weight": [
+          0.75,
+          1.5,
+          3.0
+        ]
+      },
+      "success": {
+        "min_weeks": 12,
+        "min_trades": 50,
+        "min_profit_factor": 1.3,
+        "max_drawdown_r": 15
+      }
+    }
+  },
+  "fonte_dati": "CSV dati/Bitstamp_BTCUSD_M15.csv",
+  "periodo": "2023-12-18 - 2026-12-26",
+  "fuori_campione": {
+    "operazioni": 651,
+    "win_rate_%": 35.5,
+    "profit_factor": 0.81,
+    "expectancy_R": -0.126,
+    "totale_R": -82.2,
+    "max_drawdown_R": 102.5,
+    "sharpe": -1.77,
+    "settimane": 102,
+    "expectancy_p025_R": -0.2279
+  },
+  "fuori_campione_con_ml": {
+    "operazioni": 55,
+    "win_rate_%": 32.7,
+    "profit_factor": 0.85,
+    "expectancy_R": -0.102,
+    "totale_R": -5.6,
+    "max_drawdown_R": 9.6,
+    "sharpe": -0.52,
+    "settimane": 28,
+    "expectancy_p025_R": -0.442
+  },
+  "criteri_superati": false,
+  "attivo": false,
+  "fiducia": [
+    {
+      "da": 35,
+      "n": 148,
+      "vinte": 32,
+      "pari": 42,
+      "fino_a": 50
+    },
+    {
+      "da": 50,
+      "n": 472,
+      "vinte": 37,
+      "pari": 40,
+      "fino_a": 101
+    }
+  ],
+  "signal_threshold": 55,
+  "trigger_weight": 1.5,
+  "ml": null
+}

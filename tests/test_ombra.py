@@ -20,7 +20,9 @@ FREQ = {"D1": "1D", "H4": "4h", "H1": "1h", "M15": "15min"}
 
 
 def rising(symbol, tf, bars, off):
-    t = pd.date_range(end="2026-12-09 14:00", periods=bars, freq=FREQ[tf], tz="UTC")
+    # Il timestamp è l'apertura dell'ultima candela già chiusa.
+    step = pd.Timedelta(FREQ[tf])
+    t = pd.date_range(end=pd.Timestamp(NOW).floor(step) - step, periods=bars, freq=step)
     c = 2000 + np.arange(bars) * 0.8 + 6 * np.sin(np.arange(bars) / 4)  # trend rialzista con oscillazioni
     o = np.r_[c[0], c[:-1]]
     return pd.DataFrame({"time": t, "open": o, "high": np.maximum(o, c) + 0.5, "low": np.minimum(o, c) - 0.5,

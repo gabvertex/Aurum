@@ -1,0 +1,13 @@
+simbolo,scala,regola,varianti,selezione,idonea,test_operazioni,test_profit_factor,test_totale_R,test_max_drawdown_R,test_stress_R,test_limite,replica_operazioni,replica_profit_factor,replica_totale_R,replica_max_drawdown_R,replica_stress_R,replica_limite,locale_operazioni,locale_profit_factor,locale_totale_R,locale_max_drawdown_R,locale_stress_R,locale_limite
+XAUUSD,H1,rottura_08_8h,54,False,False,70,0.84,-4.8,10.4,-8.85,-0.386,69,1.98,13.8,2.5,10.77,-0.028,74.0,1.44,8.7,3.5,5.41,-0.147
+EURUSD,H1,rottura_12_4h,54,False,False,130,0.5,-11.1,12.7,-18.67,-0.1566,102,0.83,-2.8,4.0,-9.3,-0.1385,92.0,0.64,-5.6,5.6,-11.37,-0.19
+BTCUSD,H1,canale_5g,40,True,False,85,1.41,12.8,7.5,8.94,-0.1647,90,1.04,1.5,8.4,-2.04,-0.3579,,,,,,
+XAGUSD,H1,rsi_00_8h,54,False,False,135,0.48,-19.2,20.6,-35.53,-0.2661,163,0.56,-17.8,17.9,-29.97,-0.231,,,,,,
+GBPUSD,H1,rottura_12_4h,54,False,False,112,0.65,-5.9,7.6,-11.76,-0.12,119,0.75,-4.9,4.9,-11.82,-0.1482,,,,,,
+USDJPY,H1,rottura_08_8h,54,False,False,91,1.25,6.5,3.4,0.99,-0.1391,69,1.07,1.2,7.0,-2.34,-0.2535,,,,,,
+XAUUSD,D1,canale_10_3g,56,False,False,98,0.75,-7.4,11.7,-12.46,-0.2875,92,1.24,7.1,8.6,3.19,-0.1778,72.0,1.14,3.4,7.7,0.53,-0.3031
+EURUSD,D1,inversione_10_3g,56,False,False,95,1.05,1.4,4.8,-6.07,-0.1625,90,0.88,-3.4,8.5,-11.05,-0.2329,65.0,0.68,-8.1,9.4,-13.35,-0.4143
+BTCUSD,D1,consenso_90_10g,56,True,False,70,0.98,-0.8,10.0,-3.7,-0.3834,86,1.1,4.5,7.8,0.76,-0.2944,,,,,,
+XAGUSD,D1,canale_10_3g,56,False,False,84,1.1,2.1,4.3,-3.26,-0.175,93,1.03,0.8,8.9,-3.6,-0.2351,,,,,,
+GBPUSD,D1,inversione_30_10g,56,False,False,46,0.85,-3.7,8.1,-9.59,-0.4461,45,1.22,4.4,4.2,-3.26,-0.2696,,,,,,
+USDJPY,D1,rsi_breve_30_3g,56,False,False,42,1.04,0.6,3.9,-2.41,-0.3674,46,1.13,2.1,4.1,-0.78,-0.3347,,,,,,

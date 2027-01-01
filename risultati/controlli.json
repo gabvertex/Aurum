@@ -1,0 +1,54 @@
+{
+  "XAUUSD": {
+    "originali": 84665,
+    "utilizzabili": 69459,
+    "assenze": 1009,
+    "scarti": {
+      "fuori_sessione": 15206
+    },
+    "sabato_utc": 6573,
+    "sha256_originale": "c87754d42fe0e4e8fd2cc38f258f6f36bdb7e334911ff35232516e9a49c80064",
+    "confrontabili": 68336,
+    "mediana_bps": 0.428,
+    "p99_bps": 39.628
+  },
+  "archivio_XAUUSD": {
+    "originali": 400176,
+    "utilizzabili": 390498,
+    "assenze": 6438,
+    "scarti": {
+      "fuori_sessione": 9678
+    },
+    "sabato_utc": 0
+  },
+  "EURUSD": {
+    "originali": 83050,
+    "utilizzabili": 72370,
+    "assenze": 1228,
+    "scarti": {
+      "fuori_sessione": 10680
+    },
+    "sabato_utc": 4600,
+    "sha256_originale": "8c77fd9e0c4fbc5374c05d1323af5ef5888eb11605e2722bf37188646c21e596",
+    "confrontabili": 71545,
+    "mediana_bps": 0.256,
+    "p99_bps": 3.219
+  },
+  "archivio_EURUSD": {
+    "originali": 420318,
+    "utilizzabili": 410292,
+    "assenze": 4287,
+    "scarti": {
+      "fuori_sessione": 10026
+    },
+    "sabato_utc": 0
+  },
+  "BTCUSD": {
+    "originali": 106000,
+    "utilizzabili": 106000,
+    "assenze": 0,
+    "scarti": {},
+    "sabato_utc": 0,
+    "sha256_originale": "c13d9eefbb11d69b52d0330bb8aab84036dddeab8da0af9dbecba02b44014ad1"
+  }
+}

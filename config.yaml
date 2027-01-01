@@ -5,7 +5,9 @@
 
 # Simboli da analizzare. Se il broker usa un suffisso (XAUUSDm) o chiama l'oro GOLD e l'argento SILVER, Aurum lo trova da solo.
 # XAGUSD (argento) solo con MetaTrader 5: il piano gratuito di Twelve Data non lo comprende e Aurum lo salta.
-symbols: [XAUUSD, XAGUSD, EURUSD, GBPUSD, USDJPY]
+symbols: [XAUUSD, XAGUSD, EURUSD, GBPUSD, USDJPY, BTCUSD]
+require_validation: true # solo analisi e simulazione se manca una verifica fuori campione valida
+validation_max_days: 90 # dalla fine dello storico
 
 loop_minutes: 5 # ogni quanti minuti rifare l'analisi
 broker_utc_offset_hours: auto # fuso del server MT5 rispetto a UTC; "auto" lo stima dall'ultimo tick
@@ -46,6 +48,7 @@ risk:
   sl_atr_max: 4.0 # e al massimo a 4 x ATR
   sl_buffer_atr: 0.2 # margine oltre lo swing
   max_spread_atr: 0.25 # spread massimo come frazione dell'ATR M15
+  max_cost_r: 0.20 # tetto a spread, commissioni e slittamento stimati rispetto allo stop
   risk_pct: 1.0 # % del capitale rischiata per operazione (solo per calcolare i lotti)
   signal_valid_hours: 4 # scadenza del segnale
   max_daily_loss_r: 3.0 # stop segnali dopo -3R nella giornata (UTC)
@@ -72,11 +75,12 @@ ai: # notizie (news_ai.py) e commenti su segnali e mercato (ai_brief.py); l'AI n
     - cohere/command-a-plus
   briefing_hour_utc: 6 # briefing giornaliero su Telegram dopo quest'ora (06:00 UTC = 07:00 Italia d'inverno)
 
-auto_update: # aggiornamento da GitHub (aggiorna.py), solo con Aurum aperto da "Avvia Aurum"
+auto_update: # desktop propone le release, "Avvia Aurum" da sorgenti segue main
   enabled: true
-  check_hours: 1 # mentre gira, ogni quante ore cercare una versione nuova; si riavvia tra un'analisi e l'altra
+  check_hours: 1 # intervallo tra i controlli in ore
 
 backtest:
+  bitcoin_fee_bps: 10.0 # ipotesi andata + ritorno, 10 punti base = 0,10% del controvalore
   slippage_atr: 0.05 # slittamento all'entrata e sugli stop, in frazione di ATR M15
   commission_price: 0.0 # commissione andata+ritorno in unita' di prezzo (0 se il broker guadagna solo sullo spread)
   max_hold_bars: 96 # uscita a mercato dopo 96 candele M15 (24 ore) se ne' TP ne' SL
@@ -91,6 +95,7 @@ backtest:
     signal_threshold: [25, 35, 45, 55]
     trigger_weight: [0.75, 1.5, 3.0]
   success: # criteri minimi (Appendice B: li decide chi commissiona)
+    min_weeks: 12 # settimane con operazioni fuori campione, bootstrap al percentile 2,5 > 0 R
     min_trades: 50
     min_profit_factor: 1.3
     max_drawdown_r: 15

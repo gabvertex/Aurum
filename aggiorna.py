@@ -30,6 +30,8 @@ def git(*args, cwd=HERE):
 
 def version(cwd=HERE):
     """Commit e data della versione in uso, es. "62543af del 14/12/2026"."""
+    if settings.DESKTOP:
+        return (HERE / "VERSION").read_text().strip()
     try:
         r = git("log", "-1", "--format=%h del %cd", "--date=format:%d/%m/%Y", cwd=cwd)
     except (OSError, subprocess.SubprocessError):
