@@ -1,4 +1,11 @@
-Scarica il pacchetto per il tuo sistema tra gli allegati della release.
+**Novità della versione 1.0.1**
+
+* La barra mostra l'ora dell'ultimo controllo riuscito.
+* La conferma indica la dimensione del download. Aurum accetta solo la versione confermata.
+* Lo stato distingue il download, la verifica del pacchetto e l'avvio dell'installer Windows.
+
+Se usi già la 1.0.0, apri **Cerca aggiornamenti** e scegli **Aggiorna a v1.0.1**.
+Per la prima installazione scarica il pacchetto per il tuo sistema tra gli allegati della release.
 
 * **Windows 10 e 11 x64** · Avvia `Aurum-Windows-x64.exe`. Serve il runtime Microsoft Edge WebView2.
 * **Mac con Apple Silicon** · Estrai `Aurum-macOS-arm64.zip` e sposta Aurum in Applicazioni.

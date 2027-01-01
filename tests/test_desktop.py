@@ -81,7 +81,7 @@ def test_desktop_requires_local_origin_and_header(tmp_path):
         server.authority = f"127.0.0.1:{server.server_port}"
         server.updates = release.Updates(tmp_path, lambda: None)
         actions = []
-        server.updates.start = actions.append
+        server.updates.start = lambda action, tag: actions.append((action, tag))
         url = "http://" + server.authority
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
@@ -90,7 +90,23 @@ def test_desktop_requires_local_origin_and_header(tmp_path):
                             {"Origin": url, "Host": "invalid", "X-Aurum": "desktop"}]:
                 assert requests.post(path, headers=headers, timeout=3).status_code == 403
             assert not actions
-            assert requests.post(path, headers={"X-Aurum": "desktop", "Origin": url}, timeout=3).ok
-            assert actions == ["install"]
+            headers = {"X-Aurum": "desktop", "Origin": url, "X-Aurum-Version": "v1.0.1"}
+            assert requests.post(path, headers=headers, timeout=3).ok
+            assert actions == [("install", "v1.0.1")]
         finally:
             server.shutdown()
+
+
+def test_install_requires_the_confirmed_version(tmp_path, monkeypatch):
+    updates = release.Updates(tmp_path, lambda: None)
+    calls = []
+    monkeypatch.setattr(threading.Thread, "start", lambda thread: calls.append(thread))
+    updates.start("install", "v1.0.1")
+    updates.pending = release.select(fixture_data("v1.0.2"), "1.0.0", "Aurum-Windows-x64.exe")
+    updates.start("install", "v1.0.1")
+    updates.start("install")
+    assert not calls and not updates.status()["busy"]
+    assert updates.status()["size"] == 3
+    updates.start("install", "v1.0.2")
+    updates.start("install", "v1.0.2")
+    assert len(calls) == 1

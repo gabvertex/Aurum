@@ -61,7 +61,9 @@ class DesktopHandler(gui.Handler):
         if self.headers.get("X-Aurum") != "desktop":
             return self.send(403, "Richiesta non valida", "text/plain")
         action = self.path.split("/")[-1]
-        if action in ("install", "check"):
+        if action == "install":
+            self.server.updates.start(action, self.headers.get("X-Aurum-Version"))
+        elif action == "check":
             self.server.updates.start(action)
         elif action == "profile":
             release.open_path(Path.cwd())

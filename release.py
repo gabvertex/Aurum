@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
@@ -84,11 +85,13 @@ class Updates:
         self.close = close
         self.lock = threading.Lock()
         self.pending = None
+        self.checked_at = None
         self.message = "Controllo automatico disattivato"
 
     def status(self):
         pending = self.pending
         return dict(version=VERSION, tag=pending[0] if pending else "", busy=self.lock.locked(),
+                    size=pending[2] if pending else 0, checked_at=self.checked_at,
                     message=self.message, system=platform.system())
 
     def schedule(self, config):
@@ -101,8 +104,11 @@ class Updates:
                     threading.Event().wait(interval)
             threading.Thread(target=periodic, daemon=True).start()
 
-    def start(self, action):
+    def start(self, action, tag=None):
         if not self.lock.acquire(blocking=False):
+            return
+        if action == "install" and (not self.pending or tag != self.pending[0]):
+            self.lock.release()
             return
         self.message = "Controllo in corso…" if action == "check" else "Download in corso…"
         threading.Thread(target=self.run, args=(action,), daemon=True).start()
@@ -112,16 +118,19 @@ class Updates:
             if action == "check":
                 name = package(platform.system(), platform.machine())
                 with requests.get(f"https://api.github.com/repos/{REPO}/releases/latest",
+                                  headers={"Cache-Control": "no-cache"},
                                   timeout=(5, 15)) as response:
                     response.raise_for_status()
                     self.pending = select(response.json(), VERSION, name)
+                self.checked_at = datetime.now(timezone.utc).isoformat()
                 self.message = "Nuova versione disponibile" if self.pending else "Aurum è aggiornato"
             elif action == "install" and self.pending:
                 def progress(percent):
-                    self.message = f"Download {percent}%"
+                    self.message = f"Download {percent}%" if percent < 100 else "Verifica del pacchetto…"
 
                 target = download(self.pending, self.folder / "Aggiornamenti", progress)
                 if sys.platform == "win32":
+                    self.message = "Avvio dell’installazione…"
                     subprocess.Popen([str(target), "/SILENT", "/NORESTART"])
                     self.close()
                 else:

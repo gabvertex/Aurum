@@ -541,19 +541,20 @@ $("pausa").onclick = async () => {
 };
 $("report").href = "/report?mese=" + new Date().toISOString().slice(0, 7);
 let controllo, richiesta = 0;
-async function desktop(action = "") {
+async function desktop(action = "", tag = "") {
   const id = ++richiesta;
   clearTimeout(controllo);
   try {
     const r = await fetch("/api/desktop" + (action ? "/" + action : ""),
-      action ? {method:"POST", headers:{"X-Aurum":"desktop"}} : {});
+      action ? {method:"POST", headers:{"X-Aurum":"desktop", "X-Aurum-Version":tag}} : {});
     if (r.status === 404) return;
     if (!r.ok) throw Error();
     const u = await r.json();
     if (id !== richiesta) return;
     $("desktop").hidden = false;
     $("installata").textContent = "Aurum " + u.version;
-    $("esito").textContent = u.message;
+    const ora = u.checked_at && !u.busy ? new Date(u.checked_at).toLocaleTimeString("it-IT") : "";
+    $("esito").textContent = u.message + (ora ? " · Ultima verifica " + ora : "");
     $("installa").hidden = !u.tag;
     $("installa").textContent = "Aggiorna a " + u.tag;
     $("installa").disabled = $("cerca").disabled = u.busy;
@@ -561,7 +562,8 @@ async function desktop(action = "") {
       const info = u.system === "Windows" ? "Aurum si chiuderà e si riaprirà dopo l’installazione." :
         u.system === "Darwin" ? "Al termine chiudi Aurum e sposta la nuova app in Applicazioni." :
         "Al termine chiudi Aurum e conferma l’installazione del pacchetto .deb.";
-      if (confirm("Scaricare Aurum " + u.tag + "? " + info)) desktop("install");
+      const mb = (u.size / 1000000).toLocaleString("it-IT", {maximumFractionDigits:1});
+      if (confirm("Scaricare Aurum " + u.tag + " (" + mb + " MB)? " + info)) desktop("install", u.tag);
     };
     document.querySelector('a[download]').onclick = e => { e.preventDefault(); desktop("csv"); };
     controllo = setTimeout(() => desktop(), u.busy ? 800 : 30000);
