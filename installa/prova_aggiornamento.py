@@ -33,19 +33,20 @@ def wait_state(version, timeout):
 
 def window(pw, version):
     end = time.monotonic() + 60
+    tabs = []
     while time.monotonic() < end:
         try:
             with urlopen("http://127.0.0.1:9222/json/list", timeout=2) as response:
                 tabs = json.load(response)
-            if any(t["url"] == "http://127.0.0.1:8765/" for t in tabs):
+            if any(t["url"].rstrip("/") == "http://127.0.0.1:8765" for t in tabs):
                 break
         except OSError:
             pass
         time.sleep(1)
     else:
-        raise TimeoutError("WebView2 non ha caricato la finestra di Aurum")
+        raise TimeoutError(f"WebView2 non ha caricato Aurum. Pagine visibili {[(t['type'], t['title']) for t in tabs]}")
     browser = pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
-    page = next(p for ctx in browser.contexts for p in ctx.pages if p.url == "http://127.0.0.1:8765/")
+    page = next(p for ctx in browser.contexts for p in ctx.pages if p.url.rstrip("/") == "http://127.0.0.1:8765")
     expect(page.locator("#installata")).to_have_text("Aurum " + version, timeout=30000)
     page.locator("#desktop").screenshot(path=f"prova/avvio-{version}.png")
     return page
